@@ -1,3 +1,4 @@
+/// <reference types="node" />
 /**
  * Test-only `Db` backed by Node's built-in SQLite (no native module needed).
  * If Jest cannot resolve `node:sqlite`, swap in better-sqlite3 here; only this file changes.
@@ -6,7 +7,7 @@
  * so tests prove the repository does not rely on ON DELETE CASCADE.
  */
 import { DatabaseSync } from 'node:sqlite';
-import type { Db, SqlParam } from '../db/types';
+import type { Db, SqlParam } from '../../src/db/types';
 
 export function createTestDb(): Db {
   const sqlite = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });

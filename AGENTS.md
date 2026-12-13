@@ -1,6 +1,6 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
-# SaveCue — instructions for Claude Code
+# SaveCue — instructions for Agents
 
 SaveCue is a local-first Android app (React Native + Expo, TypeScript) for saving links shared from
 YouTube, TikTok, Facebook and browsers, then organizing (alias, tags, status), searching and
@@ -9,8 +9,9 @@ Vietnamese; code, comments and identifiers are in English.
 
 **Source of truth: `docs/decisions.md`** (decisions T-01…T-17, data model, repository interface,
 API contract, analytics events). Read it before changing architecture. If code and that file
-disagree, stop and ask; do not silently pick one. Any new decision means adding one line to
-`docs/decisions.md` in the same PR.
+disagree, stop and ask; do not silently pick one. Anything the code does that `decisions.md` does
+not cover (or does differently) goes in **`docs/proposals.md`** in the same PR; once the team agrees,
+it moves to `decisions.md`.
 
 ## My scope (the person you are working for)
 
@@ -67,22 +68,21 @@ Implemented and covered by tests: `src/domain/*` (urlParser, sourceDetector, nor
 
 Still placeholders (`throw new Error('not implemented')` / `// TODO`): `src/store/useBookmarks.ts`,
 `src/share/shareHandler.ts`, `src/api/metadataApi.ts` (a mock is planned until `/metadata`
-exists), parts of `fakeBookmarkRepository.ts`. Neither `app/` nor `package.json` is set up yet in
-this skeleton.
+exists; until then `src/repository/index.ts` passes `fetchMetadata: null`, so rows stay PENDING).
+Screens are still the `create-expo-app` template, in `src/app/`.
 
-Proposed but not yet agreed with the team (confirm before treating as final):
-URL normalization rules (drop fragment, trailing slash, `utm_*`, `fbclid`, `gclid`, `igshid`,
-`ttclid`, `mibextid`; YouTube `si`/`feature`/`pp`; whole TikTok query), duplicate URLs allowed,
-newest-first list order, `subscribe()` added to the repository interface, an existing title (from
-the share subject) wins over fetched metadata.
+Proposed but not yet agreed with the team (`subscribe()`, URL normalization, duplicate URLs,
+list order, title precedence, error semantics, …) and known differences from `decisions.md`
+(`src/app/` vs `app/`, theme folder) are listed in `docs/proposals.md`. Confirm before treating
+a proposal as final.
 
 ## Testing
 
 - Jest, tests in `__tests__/`. Repository tests use `__tests__/helpers/nodeSqliteDb.ts`
   (Node's built-in `node:sqlite`, foreign keys deliberately off). If Jest cannot import
   `node:sqlite`, swap that one helper for better-sqlite3.
-- Test commands are not set up yet. When `package.json` exists, record the real commands here
-  (expected: `npx jest`, `npx tsc --noEmit`).
+- Commands: `npm test` (Jest, `jest-expo` preset), `npm run typecheck` (`tsc --noEmit`),
+  `npx expo lint`. `__tests__/helpers/` is excluded from test discovery.
 - Domain and repository changes need tests. Share intake on a real device (cold start and warm
   start) cannot be unit-tested; say so rather than claiming it works.
 

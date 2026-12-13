@@ -1,7 +1,7 @@
 import type { Source } from './types';
 import { getHostname } from './urlParser';
 
-const RULES: ReadonlyArray<{ source: Source; domains: string[] }> = [
+const RULES: readonly { source: Source; domains: string[] }[] = [
   { source: 'youtube', domains: ['youtube.com', 'youtu.be'] },
   { source: 'tiktok', domains: ['tiktok.com'] },
   { source: 'facebook', domains: ['facebook.com', 'fb.com', 'fb.watch', 'fb.me'] },

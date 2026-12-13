@@ -23,3 +23,10 @@ export class MetadataFetchError extends Error {
     Object.setPrototypeOf(this, new.target.prototype);
   }
 }
+export class BookmarkNotFoundError extends Error {
+  constructor(public id: string, message = `Bookmark not found: ${id}`) {
+    super(message);
+    this.name = 'BookmarkNotFoundError';
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
