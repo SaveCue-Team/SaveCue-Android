@@ -1,18 +1,37 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
-import { CREATE_BOOKMARK_TABLE, CREATE_TAG_TABLE } from './schema';
+import { CREATE_BOOKMARK_TABLE, CREATE_INDEXES, CREATE_TAG_TABLE } from './schema';
+import type { Db } from './types';
 
-type Migration = (db: SQLiteDatabase) => Promise<void>;
+export type Migration = (tx: Db) => Promise<void>;
 
-/** Index i = migration to version i + 1. Append only, never edit old ones. */
+/**
+ * Index i = migration that upgrades the DB to version i + 1.
+ * Append only. Never edit a migration once it has shipped.
+ */
 export const MIGRATIONS: Migration[] = [
-  async (db) => {
-    await db.execAsync(CREATE_BOOKMARK_TABLE);
-    await db.execAsync(CREATE_TAG_TABLE);
+  async (tx) => {
+    await tx.execAsync(CREATE_BOOKMARK_TABLE);
+    await tx.execAsync(CREATE_TAG_TABLE);
+    await tx.execAsync(CREATE_INDEXES);
   },
 ];
 
-/** Read PRAGMA user_version, run pending migrations, update version. */
-export async function runMigrations(db: SQLiteDatabase): Promise<void> {
-  // TODO
-  throw new Error('not implemented');
+export const LATEST_VERSION = MIGRATIONS.length;
+
+/** Read PRAGMA user_version and run every pending migration, each in its own transaction. */
+export async function runMigrations(db: Db): Promise<void> {
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  const current = row?.user_version ?? 0;
+
+  if (current > LATEST_VERSION) {
+    throw new Error(
+      `Database schema v${current} is newer than this app supports (v${LATEST_VERSION})`,
+    );
+  }
+
+  for (let v = current; v < LATEST_VERSION; v++) {
+    await db.withTransactionAsync(async (tx) => {
+      await MIGRATIONS[v](tx);
+      await tx.execAsync(`PRAGMA user_version = ${v + 1}`);
+    });
+  }
 }
