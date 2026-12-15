@@ -1,4 +1,5 @@
 import { randomUUID } from 'expo-crypto';
+import { fetchMetadata } from '../api/metadataApi';
 import { getDatabase } from '../db/database';
 import type { BookmarkRepository } from './BookmarkRepository';
 import { FakeBookmarkRepository } from './fakeBookmarkRepository';
@@ -12,7 +13,5 @@ export const bookmarkRepository: BookmarkRepository = USE_FAKE
   : new SqliteBookmarkRepository({
       db: getDatabase, // lazy: initDatabase() must resolve before the first call
       newId: randomUUID,
-      // TODO: pass fetchMetadata from '../api/metadataApi' once it is implemented.
-      // null keeps new rows PENDING (T-09) instead of marking them all FAILED.
-      fetchMetadata: null,
+      fetchMetadata, // mock until EXPO_PUBLIC_METADATA_URL is set
     });

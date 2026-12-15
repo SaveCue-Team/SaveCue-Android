@@ -34,7 +34,17 @@
           "imageWidth": 76
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-share-intent",
+        {
+          "androidIntentFilters": [
+            "text/*"
+          ],
+          "disableIOS": true
+        }
+      ],
+      "./plugins/withOpenContentQueries"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -1,38 +1,12 @@
-import { create } from 'zustand';
-import type { Bookmark, NewBookmarkInput, Status, UpdateBookmarkInput } from '../domain/types';
-import { bookmarkRepository as repo } from '../repository';
+import { initDatabase } from '../db/database';
+import { bookmarkRepository } from '../repository';
+import { createBookmarksStore } from './bookmarksStore';
 
-interface BookmarksState {
-  items: Bookmark[];
-  loading: boolean;
-  query: string;
-  statusFilter: Status | undefined;
+export type { BookmarksState } from './bookmarksStore';
 
-  load(): Promise<void>;
-  setQuery(q: string): Promise<void>;
-  setStatusFilter(s: Status | undefined): Promise<void>;
-
-  add(input: NewBookmarkInput): Promise<Bookmark>;
-  update(id: string, input: UpdateBookmarkInput): Promise<void>;
-  updateStatus(id: string, status: Status): Promise<void>;
-  setReminder(id: string, remindAt: number | null): Promise<void>;
-  remove(id: string): Promise<void>;
-}
-
-/** Screens use this hook only; they never touch the repository. After each write -> reload list. */
-export const useBookmarks = create<BookmarksState>((set, get) => ({
-  items: [],
-  loading: false,
-  query: '',
-  statusFilter: undefined,
-
-  async load() { /* TODO: repo.list(query, statusFilter) */ },
-  async setQuery(q) { /* TODO */ },
-  async setStatusFilter(s) { /* TODO */ },
-
-  async add(input) { throw new Error('not implemented'); },
-  async update(id, input) { /* TODO */ },
-  async updateStatus(id, status) { /* TODO */ },
-  async setReminder(id, remindAt) { /* TODO */ },
-  async remove(id) { /* TODO */ },
-}));
+/**
+ * The app's bookmark store. Screens use only this hook (T-04), e.g.
+ *   const items = useBookmarks((s) => s.items);
+ *   useEffect(() => { useBookmarks.getState().init(); }, []); // once, in app/_layout.tsx
+ */
+export const useBookmarks = createBookmarksStore({ repo: bookmarkRepository, ready: initDatabase });

@@ -63,13 +63,12 @@ src/domain  = pure functions and types, no React Native or Expo imports
 
 ## Current status
 
-Implemented and covered by tests: `src/domain/*` (urlParser, sourceDetector, normalize, errors),
-`src/db/*`, `src/repository/sqliteBookmarkRepository.ts`.
-
-Still placeholders (`throw new Error('not implemented')` / `// TODO`): `src/store/useBookmarks.ts`,
-`src/share/shareHandler.ts`, `src/api/metadataApi.ts` (a mock is planned until `/metadata`
-exists; until then `src/repository/index.ts` passes `fetchMetadata: null`, so rows stay PENDING).
-Screens are still the `create-expo-app` template, in `src/app/`.
+Implemented and covered by tests: `src/domain/*`, `src/db/*`, both repositories,
+`src/api/metadataApi.ts` (HTTP client + mock; the mock is used until `EXPO_PUBLIC_METADATA_URL` is
+set), the Zustand store (`src/store/bookmarksStore.ts`, wired in `useBookmarks.ts`), and
+`parseSharedContent`, `openContent` (`src/linking/`, opens saved content in its app or a browser).
+`useShareHandler` (expo-share-intent) is written but only verifiable on a
+physical Android device. Screens are still the `create-expo-app` template, in `src/app/`.
 
 Proposed but not yet agreed with the team (`subscribe()`, URL normalization, duplicate URLs,
 list order, title precedence, error semantics, …) and known differences from `decisions.md`
@@ -89,7 +88,7 @@ a proposal as final.
 ## Known risks, handle with care
 
 1. `expo-share-intent`: cold-start vs warm-start paths differ; must be verified on a physical
-   Android device. It may not expose `EXTRA_SUBJECT`.
+   Android device. `EXTRA_SUBJECT` arrives as `shareIntent.meta.title` (Android).
 2. `withExclusiveTransactionAsync` (used in `database.ts`) needs verifying against the project's
    Expo SDK version.
 3. Hermes `String.prototype.normalize('NFD')` should work but is unverified on device.

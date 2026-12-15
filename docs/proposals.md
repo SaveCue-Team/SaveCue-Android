@@ -23,6 +23,12 @@
 | P-10 | Tag | Lưu viết thường, gom khoảng trắng, **giữ dấu** để hiển thị; chỉ `searchText` mới bỏ dấu | Bổ sung cho mục 4 | Chờ duyệt: B |
 | P-11 | Sinh `id` | `randomUUID()` của `expo-crypto` (thư viện native, cần build lại dev build) | Thư viện Expo chính thức; Hermes không có sẵn `crypto.randomUUID` | Chờ duyệt: cả nhóm |
 | P-12 | Kiểm thử | Jest với preset `jest-expo`; test repository chạy trên `node:sqlite` của Node (helper ở `__tests__/helpers/`) | Test được tầng dữ liệu mà không cần máy Android | Đã chốt (người làm data layer) |
+| P-13 | Địa chỉ API metadata | Lấy từ biến môi trường `EXPO_PUBLIC_METADATA_URL`. Chưa đặt thì dùng **bản mock**: trả tiêu đề có tiền tố `[mock]`, URL chứa `mock-fail` thì lỗi 422 để thử trạng thái `FAILED` | Làm được luồng lưu trước khi D xong `/metadata`. **Lưu ý:** tiêu đề `[mock]` được lưu với `metadataStatus = DONE` nên không được lấy lại; khi chuyển sang API thật, xóa dữ liệu app trên máy dev | Chờ duyệt: D |
+| P-14 | Kiểm tra phản hồi `/metadata` | Mã khác 200, timeout, lỗi mạng, hoặc body không phải JSON đều là `FAILED`. `title`/`thumbnailUrl` rỗng hoặc sai kiểu thành `null`; `source` lạ thì dùng giá trị app tự đoán (T-08) | Bổ sung cho mục 6 | Chờ duyệt: D |
+| P-15 | Nội dung Share | URL lấy từ `text`; nếu không có thì tìm trong `subject`. `subject` (`EXTRA_SUBJECT`) bỏ hết URL, gom khoảng trắng, tối đa 300 ký tự; còn chữ thì dùng làm gợi ý tiêu đề | Bổ sung cho T-07 | Chờ duyệt: cả nhóm |
+| P-16 | Store `useBookmarks()` | Ngoài các hàm ở mục 5, store có thêm `tags` (mọi tag đang dùng), `error` (lỗi khi tải danh sách), `ready`, và `init()`. `init()` gọi một lần trong `_layout.tsx`: mở DB, tải danh sách, đăng ký `subscribe()`, gọi `refreshPendingMetadata()`; không bao giờ ném lỗi mà đặt `error`. Lỗi khi ghi (vd. `InvalidUrlError`) ném cho màn hình | Màn hình của B có một chỗ duy nhất để khởi tạo và hiển thị lỗi | Chờ duyệt: B |
+| P-17 | Nhận Share → màn `/add` | `useShareHandler()` gọi một lần trong `app/_layout.tsx` (layout phải render navigator). Có URL thì mở `/add` với tham số `url` và `subject` (nếu có); **không tự lưu**, người dùng xác nhận ở `/add` (Flow 1). Không có URL thì không chuyển màn. Tham số `onShare(result)` để C gửi `share_received` / `save_failed`. Chỉ bật `text/*` trên Android, tắt share extension iOS (`disableIOS`) | Bổ sung cho T-07; B cần biết tham số của `/add`, C cần chỗ gắn analytics | Chờ duyệt: B, C |
+| P-18 | Mở lại nội dung | `openContent(bookmark)` trong `src/linking/openContent.ts` (thư mục mới). Thứ tự: (1) YouTube/Facebook có cài app thì mở bằng deep link của app (`vnd.youtube:<id>`, `fb://facewebmodal/f?href=…`) → `opened_in = app`; (2) URL https qua Android (trình duyệt mặc định, hoặc app qua App Links) → `browser`; (3) tab trình duyệt trong app (`expo-web-browser`) → `browser`; (4) không được → `failed`. Không bao giờ ném lỗi; chỉ mở URL `http(s)`. Cần khai báo `<queries>` cho `vnd.youtube`, `fb` bằng config plugin `plugins/withOpenContentQueries.js` (Android 11+). Hạn chế: TikTok không có deep link ổn định nên luôn tính là `browser`, kể cả khi Android mở app TikTok | "Mở bằng Intent" (mục 1); trả về đúng giá trị `opened_in` của event `content_opened` (mục 7) | Chờ duyệt: B, C |
 
 ---
 
@@ -36,9 +42,3 @@ Những điểm này không ảnh hưởng tới phần việc hiện tại nên
 | Thư mục theme | `src/theme/` | `src/constants/theme.ts` (mẫu) | Phần của B |
 
 ---
-
-## 3. Tạm thời (sẽ bỏ khi xong)
-
-| Điểm | Hiện tại | Khi nào bỏ |
-|---|---|---|
-| Metadata | `src/repository/index.ts` truyền `fetchMetadata: null`, bookmark mới giữ `PENDING` | Khi `src/api/metadataApi.ts` có bản mock hoặc `/metadata` của D chạy |
