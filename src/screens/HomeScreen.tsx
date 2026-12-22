@@ -3,6 +3,7 @@ import type React from 'react';
 
 import type { AppNotification } from '../types/notification';
 import { useLibrary } from '../hooks/useLibrary';
+import { trackSaveFailure, trackSaveSuccess, trackSearch, trackSearchResultOpened, trackStatusChanged } from '../analytics';
 import LoadingState from '../components/states/LoadingState';
 import ErrorState from '../components/states/ErrorState';
 
@@ -128,6 +129,8 @@ const NAVIGATION_TABS = [
 ] as const;
 
 const TAP_THRESHOLD = 10;
+/** A search is reported once the query and filters stop changing for this long. */
+const SEARCH_TRACK_DELAY_MS = 1000;
 const MAX_DROPDOWN_HEIGHT = 200;
 
 export default function HomeScreen({ initialData = null }: { initialData?: AddBookmarkInitialData | null } = {}) {
@@ -281,6 +284,24 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
                 ? b.createdAt - a.createdAt
                 : a.createdAt - b.createdAt
         );
+
+    // Monitoring: one bookmark_search per settled search (no query text is sent).
+    const searchStartedAtRef = useRef<number | null>(null);
+    const hasSearchQuery = searchQuery.trim().length > 0;
+    const hasSearchFilter = selectedType !== 'ALL' || selectedSource.length > 0
+        || selectedStatus.length > 0 || selectedTags.length > 0;
+    const searchResultCount = filteredBookmarks.length;
+    useEffect(() => {
+        if (!hasSearchQuery && !hasSearchFilter) {
+            searchStartedAtRef.current = null;
+            return;
+        }
+        const timer = setTimeout(() => {
+            trackSearch(searchQuery, hasSearchFilter, searchResultCount);
+            searchStartedAtRef.current = Date.now();
+        }, SEARCH_TRACK_DELAY_MS);
+        return () => clearTimeout(timer);
+    }, [searchQuery, hasSearchQuery, hasSearchFilter, searchResultCount, selectedType, selectedSource, selectedStatus, selectedTags]);
 
     const currentDropdownOptions = activeDropdown
         ? filterOptions[activeDropdown]
@@ -570,6 +591,10 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
     };
 
     const handlePressDetails = (id: string) => {
+        if (searchStartedAtRef.current !== null) {
+            trackSearchResultOpened(searchStartedAtRef.current);
+            searchStartedAtRef.current = null;
+        }
         closeDropdown();
         Keyboard.dismiss();
 
@@ -579,6 +604,7 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
     const handleOpenBookmarkSource = async (id: string) => {
         if (bookmarks.find(bookmark => bookmark.id === id)?.status === 'UNREAD') {
             await library.actions.update(id, { status: 'IN_PROGRESS' });
+            trackStatusChanged('UNREAD', 'IN_PROGRESS', 'detail');
         }
     };
 
@@ -604,13 +630,20 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
             remindAt: number | null;
         }
     ) => {
+        const previousStatus = bookmarks.find(bookmark => bookmark.id === id)?.status;
         await library.actions.update(id, changes);
+        if (previousStatus) trackStatusChanged(previousStatus, changes.status, 'detail');
 
         setIsEditingBookmark(false);
     };
 
     const handleAddBookmark = async (bookmark: NewBookmarkData) => {
-        await library.actions.createBookmark(bookmark);
+        try {
+            trackSaveSuccess(await library.actions.createBookmark(bookmark), 'manual');
+        } catch (error) {
+            trackSaveFailure(error, 'manual');
+            throw error;
+        }
         setSortNewest(true);
 
         setActiveTab('HOME');
@@ -690,6 +723,7 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
         setPendingStatusBookmarkId(null);
         try {
             await library.actions.update(id, { status: nextStatus });
+            trackStatusChanged(pendingStatusBookmark.status, nextStatus, 'card');
         } catch {
             return;
         }
@@ -733,6 +767,7 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
             {selectedBookmark ? (
                 isEditingBookmark ? (
                     <EditBookmarkScreen
+                        key={selectedBookmark.id}
                         bookmark={selectedBookmark}
                         availableTags={tags}
                         onBack={() =>

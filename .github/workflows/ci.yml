@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo-hygiene:
+    name: Repository hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # decisions.md T-16: không commit keystore, .env, thư mục native sinh từ prebuild,
+      # file cấu hình Firebase.
+      - name: Reject secrets and generated native folders
+        run: |
+          forbidden=$(git ls-files | grep -E '(\.keystore$|\.jks$|\.p12$|^android/|^ios/|(^|/)\.env($|\.)|google-services\.json$|GoogleService-Info\.plist$)' | grep -v '\.env\.example$' || true)
+          if [ -n "$forbidden" ]; then
+            echo "::error::Forbidden files are tracked by git:"
+            echo "$forbidden"
+            exit 1
+          fi
+
+  app:
+    name: Lint, typecheck, test
+    runs-on: ubuntu-latest
+    needs: repo-hygiene
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node 22.13+ có sẵn node:sqlite (dùng trong __tests__/helpers/nodeSqliteDb.ts).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # expo-env.d.ts do `expo start` tự sinh và nằm trong .gitignore.
+      # Giữ cho tsc thấy các kiểu của Expo (import CSS/asset) giống máy dev.
+      - name: Generate Expo type references
+        run: echo '/// <reference types="expo/types" />' > expo-env.d.ts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npx jest --ci --coverage --coverageReporters=text-summary --coverageReporters=lcov
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 14
