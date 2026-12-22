@@ -1,3 +1,4 @@
+import { withMetadataMonitoring } from '../analytics/metadataAnalytics';
 import { MetadataFetchError } from '../domain/errors';
 import { detectSource } from '../domain/sourceDetector';
 import type { MetadataResult, Source } from '../domain/types';
@@ -87,9 +88,14 @@ export function createMockMetadataFetcher(delayMs = 300): MetadataFetcher {
 }
 
 /** The fetcher the app uses: real HTTP when EXPO_PUBLIC_METADATA_URL is set, otherwise the mock. */
-export const fetchMetadata: MetadataFetcher = METADATA_BASE_URL
-  ? createHttpMetadataFetcher({ baseUrl: METADATA_BASE_URL })
-  : createMockMetadataFetcher();
+export const fetchMetadata: MetadataFetcher =
+  METADATA_BASE_URL
+    ? withMetadataMonitoring(
+        createHttpMetadataFetcher({
+          baseUrl: METADATA_BASE_URL,
+        }),
+      )
+    : createMockMetadataFetcher();
 
 function stringOrNull(v: unknown): string | null {
   return typeof v === 'string' && v.trim() ? v.trim() : null;

@@ -1,5 +1,6 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Linking } from 'react-native';
+import { withContentMonitoring } from '../analytics/contentAnalytics';
 import { appDeepLink } from '../domain/appLinks';
 import type { Source } from '../domain/types';
 import { isValidHttpUrl } from '../domain/urlParser';
@@ -38,12 +39,14 @@ export function createOpenContent(deps: OpenContentDeps) {
   };
 }
 
-/** Used by screens: `const openedIn = await openContent(bookmark)`; C logs `content_opened`. */
-export const openContent = createOpenContent({
-  canOpenURL: (u) => Linking.canOpenURL(u),
-  openURL: (u) => Linking.openURL(u),
-  openInAppBrowser: (u) => WebBrowser.openBrowserAsync(u),
-});
+/** Used by screens. Monitoring is handled automatically. */
+export const openContent = withContentMonitoring(
+  createOpenContent({
+    canOpenURL: (u) => Linking.canOpenURL(u),
+    openURL: (u) => Linking.openURL(u),
+    openInAppBrowser: (u) => WebBrowser.openBrowserAsync(u),
+  }),
+);
 
 async function attempt(fn: () => Promise<boolean>): Promise<boolean> {
   try {
