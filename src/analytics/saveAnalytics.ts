@@ -16,7 +16,7 @@ import { trackEvent } from './analyticsService';
  * Track a successfully persisted bookmark.
  */
 export function trackSaveSuccess(
-  bookmark: Bookmark,
+  bookmark: Pick<Bookmark, 'source' | 'alias' | 'tags'>,
   entry: SaveEntry,
 ): void {
   void trackEvent('save_success', {
