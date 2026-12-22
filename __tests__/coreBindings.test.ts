@@ -16,6 +16,7 @@ async function setup() {
   const repo = new SqliteBookmarkRepository({
     db: () => db,
     newId: () => `id-${++seq}`,
+    files: { save: async () => 'file:///app/copy', remove: async () => undefined },
     fetchMetadata: async (url) => ({ url, title: 'From server', thumbnailUrl: 'https://e.com/t.png', source: 'web' }),
   });
   const open = async () => {
@@ -68,12 +69,19 @@ test('update, tag rename, tag removal and delete reach SQLite', async () => {
   expect(await repo.list()).toEqual([]);
 });
 
-test('device files are rejected and nothing is saved', async () => {
-  const { repo, library } = await setup();
+test('device files, custom thumbnails and unused tags survive a restart', async () => {
+  const { repo, library, open } = await setup();
   const file = { uri: 'content://x', name: 'x.pdf', mimeType: 'application/pdf', kind: 'DOCUMENT' as const };
-  await expect(library.createBookmark(draft({ url: '', source: 'device', file }))).rejects.toThrow('chưa hỗ trợ');
-  await expect(library.createBookmark(draft({ thumbnailUrl: 'content://img' }))).rejects.toThrow('chưa hỗ trợ');
-  expect(await repo.list()).toEqual([]);
+  await library.createTag('unused');
+  await library.createBookmark(draft({ url: '', source: 'device', title: 'x.pdf', file }));
+  await library.createBookmark(draft({ thumbnailUrl: 'https://me.com/t.png' }));
+  await repo.whenIdle();
+  const { bookmarks, tags } = (await open()).getSnapshot();
+  expect(tags.data).toEqual(['unused']);
+  expect(bookmarks.data).toEqual(expect.arrayContaining([
+    expect.objectContaining({ source: 'device', contentType: 'DOCUMENT', file: { ...file, uri: 'file:///app/copy' } }),
+    expect.objectContaining({ source: 'web', thumbnailUrl: 'https://me.com/t.png' }),
+  ]));
 });
 
 test('only due reminders become notifications, and they can be marked read', async () => {

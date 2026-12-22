@@ -4,7 +4,7 @@ import type { BookmarkRepository } from '../repository/BookmarkRepository';
 
 export interface BookmarksState {
   items: Bookmark[];
-  /** Every tag in use, sorted; for the tag picker / filter UI. */
+  /** Every tag, sorted, including unused ones; for the tag picker / filter UI. */
   tags: string[];
   loading: boolean;
   /** Last load() failure, cleared by the next successful load. Write errors are thrown to the caller instead. */
@@ -29,6 +29,10 @@ export interface BookmarksState {
   updateStatus(id: string, status: Status): Promise<void>;
   setReminder(id: string, remindAt: number | null): Promise<void>;
   remove(id: string): Promise<void>;
+
+  createTag(name: string): Promise<string>;
+  renameTag(oldName: string, newName: string): Promise<string>;
+  removeTag(name: string): Promise<void>;
 }
 
 export interface StoreDeps {
@@ -102,6 +106,9 @@ export function createBookmarksStore({ repo, ready }: StoreDeps) {
       updateStatus: (id, status) => writeThenReload(() => repo.updateStatus(id, status)),
       setReminder: (id, remindAt) => writeThenReload(() => repo.setReminder(id, remindAt)),
       remove: (id) => writeThenReload(() => repo.remove(id)),
+      createTag: (name) => writeThenReload(() => repo.createTag(name)),
+      renameTag: (oldName, newName) => writeThenReload(() => repo.renameTag(oldName, newName)),
+      removeTag: (name) => writeThenReload(() => repo.removeTag(name)),
     };
   });
 }

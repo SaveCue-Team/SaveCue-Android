@@ -9,8 +9,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import type { Db, SqlParam } from '../../src/db/types';
 
-export function createTestDb(): Db {
-  const sqlite = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
+export function createTestDb(foreignKeys = false): Db {
+  const sqlite = new DatabaseSync(':memory:', { enableForeignKeyConstraints: foreignKeys });
   let queue: Promise<unknown> = Promise.resolve(); // one transaction at a time, like a real connection
 
   const db: Db = {

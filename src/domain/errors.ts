@@ -30,3 +30,11 @@ export class BookmarkNotFoundError extends Error {
     Object.setPrototypeOf(this, new.target.prototype);
   }
 }
+
+export class InvalidTagError extends Error {
+  constructor(message = 'Invalid tag') {
+    super(message);
+    this.name = 'InvalidTagError';
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}

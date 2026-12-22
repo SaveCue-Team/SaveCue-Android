@@ -46,6 +46,7 @@
         }
       ],
       "./plugins/withOpenContentQueries",
+      "./plugins/withShareSubject",
       "@react-native-community/datetimepicker"
     ],
     "experiments": {

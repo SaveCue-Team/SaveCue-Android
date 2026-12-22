@@ -1,4 +1,4 @@
-import { CREATE_BOOKMARK_TABLE, CREATE_INDEXES, CREATE_TAG_TABLE } from './schema';
+import { CREATE_BOOKMARK_TABLE, CREATE_INDEXES, CREATE_TAG_TABLE, REBUILD_FOR_FILES_AND_TAGS } from './schema';
 import type { Db } from './types';
 
 export type Migration = (tx: Db) => Promise<void>;
@@ -13,6 +13,7 @@ export const MIGRATIONS: Migration[] = [
     await tx.execAsync(CREATE_TAG_TABLE);
     await tx.execAsync(CREATE_INDEXES);
   },
+  (tx) => tx.execAsync(REBUILD_FOR_FILES_AND_TAGS),
 ];
 
 export const LATEST_VERSION = MIGRATIONS.length;
