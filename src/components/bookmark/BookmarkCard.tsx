@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 import {
     View,
@@ -104,11 +104,9 @@ export default function BookmarkCard({
     onPressDetails,
     onPressStatus,
 }: BookmarkCardProps) {
-    const [imageFailed, setImageFailed] = useState(false);
-
-    useEffect(() => {
-        setImageFailed(false);
-    }, [bookmark.thumbnailUrl]);
+    // Remember which thumbnail failed, so a new thumbnailUrl is tried again without an effect.
+    const [failedThumbnailUrl, setFailedThumbnailUrl] = useState<string | null>(null);
+    const imageFailed = failedThumbnailUrl !== null && failedThumbnailUrl === bookmark.thumbnailUrl;
 
     const displayTitle =
         bookmark.alias?.trim() ||
@@ -132,7 +130,7 @@ export default function BookmarkCard({
                         source={{ uri: bookmark.thumbnailUrl! }}
                         style={styles.thumbnail}
                         resizeMode="cover"
-                        onError={() => setImageFailed(true)}
+                        onError={() => setFailedThumbnailUrl(bookmark.thumbnailUrl)}
                     />
                 ) : (
                     <View style={styles.thumbnailPlaceholder}>

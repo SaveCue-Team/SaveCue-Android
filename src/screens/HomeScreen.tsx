@@ -733,6 +733,7 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
             {selectedBookmark ? (
                 isEditingBookmark ? (
                     <EditBookmarkScreen
+                        key={selectedBookmark.id}
                         bookmark={selectedBookmark}
                         availableTags={tags}
                         onBack={() =>
