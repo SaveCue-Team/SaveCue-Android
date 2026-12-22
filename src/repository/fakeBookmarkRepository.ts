@@ -1,6 +1,6 @@
 import type { BookmarkRepository } from './BookmarkRepository';
-import { BookmarkNotFoundError } from '../domain/errors';
-import { buildSearchText, normalizeTags, removeDiacritics } from '../domain/normalize';
+import { BookmarkNotFoundError, InvalidTagError } from '../domain/errors';
+import { buildSearchText, normalizeTag, normalizeTags, removeDiacritics } from '../domain/normalize';
 import { detectSource } from '../domain/sourceDetector';
 import type {
   Bookmark, NewBookmarkInput, Status, UpdateBookmarkInput,
@@ -43,6 +43,7 @@ export const SAMPLE_BOOKMARKS: Bookmark[] = [
  */
 export class FakeBookmarkRepository implements BookmarkRepository {
   private items: Bookmark[] = SAMPLE_BOOKMARKS.map((b) => ({ ...b, tags: [...b.tags] }));
+  private readonly tags = new Set(SAMPLE_BOOKMARKS.flatMap((b) => b.tags));
   private readonly listeners = new Set<() => void>();
   private seq = 0;
 
@@ -64,25 +65,59 @@ export class FakeBookmarkRepository implements BookmarkRepository {
   }
 
   async allTags(): Promise<string[]> {
-    return [...new Set(this.items.flatMap((b) => b.tags))].sort();
+    return [...this.tags].sort();
+  }
+
+  async createTag(name: string): Promise<string> {
+    const tag = normalizeTag(name);
+    if (!tag) throw new InvalidTagError();
+    this.tags.add(tag);
+    return tag;
+  }
+
+  async renameTag(oldName: string, newName: string): Promise<string> {
+    const from = normalizeTag(oldName);
+    const to = normalizeTag(newName);
+    if (!to) throw new InvalidTagError();
+    if (from !== to) {
+      this.tags.delete(from);
+      this.tags.add(to);
+      for (const b of this.items) {
+        if (b.tags.includes(from)) b.tags = normalizeTags(b.tags.map((t) => (t === from ? to : t))).sort();
+      }
+    }
+    return to;
+  }
+
+  async removeTag(name: string): Promise<void> {
+    const tag = normalizeTag(name);
+    this.tags.delete(tag);
+    for (const b of this.items) b.tags = b.tags.filter((t) => t !== tag);
   }
 
   async add(input: NewBookmarkInput): Promise<Bookmark> {
-    const url = normalizeUrl(input.url); // throws InvalidUrlError
+    const url = input.file ? '' : normalizeUrl(input.url); // throws InvalidUrlError
     const ts = Date.now();
     const b: Bookmark = {
-      id: `fake-${++this.seq}`, url, title: clean(input.title), alias: clean(input.alias),
-      thumbnailUrl: null, source: detectSource(url), status: 'UNREAD', metadataStatus: 'PENDING',
+      id: `fake-${++this.seq}`, url, title: clean(input.title) ?? clean(input.file?.name), alias: clean(input.alias),
+      thumbnailUrl: clean(input.thumbnailUrl), source: input.file ? 'device' : detectSource(url),
+      ...(input.file ? { file: { ...input.file } } : {}),
+      status: 'UNREAD', metadataStatus: input.file ? 'DONE' : 'PENDING',
       remindAt: null, tags: normalizeTags(input.tags).sort(), createdAt: ts, updatedAt: ts,
     };
     this.items.push(b);
+    b.tags.forEach((t) => this.tags.add(t));
     return copy(b);
   }
 
   async update(id: string, input: UpdateBookmarkInput): Promise<void> {
     const b = this.mustFind(id);
     if (input.alias !== undefined) b.alias = clean(input.alias);
-    if (input.tags !== undefined) b.tags = normalizeTags(input.tags).sort();
+    if (input.thumbnailUrl !== undefined) b.thumbnailUrl = clean(input.thumbnailUrl);
+    if (input.tags !== undefined) {
+      b.tags = normalizeTags(input.tags).sort();
+      b.tags.forEach((t) => this.tags.add(t));
+    }
     b.updatedAt = Date.now();
   }
 

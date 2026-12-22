@@ -1,28 +1,36 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { trackShareResult } from '@/analytics';
+import { libraryStore } from '@/data/libraryStore';
+import { useShareHandler } from '@/share/shareHandler';
+import { useBookmarks } from '@/store/useBookmarks';
 
-// Monitoring
-import { trackShareResult } from '../analytics';
-import { useShareHandler } from '../share/shareHandler';
+export default function RootLayout() {
+    // Monitoring: report every share intake result (share_received).
+    useShareHandler({ onShare: trackShareResult });
 
-SplashScreen.preventAutoHideAsync();
+    useEffect(() => {
+        // The core store also changes in the background (metadata arrived): refresh the UI library.
+        const unsubscribe = useBookmarks.subscribe((state, previous) => {
+            if (state.items !== previous.items) void libraryStore.load();
+        });
+        // Reminders may have come due while the app was in the background.
+        const appState = AppState.addEventListener('change', (status) => {
+            if (status === 'active') void libraryStore.load();
+        });
+        return () => {
+            unsubscribe();
+            appState.remove();
+        };
+    }, []);
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
-
-  // Share Intent Monitoring
-  useShareHandler({
-    onShare: trackShareResult,
-  });
-
-  return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
-  );
+    return (
+        <>
+            <StatusBar style="dark" />
+            <Stack screenOptions={{ headerShown: false }} />
+        </>
+    );
 }

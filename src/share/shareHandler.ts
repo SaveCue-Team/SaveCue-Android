@@ -81,7 +81,7 @@ export function useShareHandler(options: ShareHandlerOptions = {}): void {
 
     const result = parseSharedContent({
       text: shareIntent.text ?? shareIntent.webUrl,
-      subject: shareIntent.meta?.title, // Android EXTRA_SUBJECT
+      subject: shareIntent.meta?.title, // EXTRA_TITLE, or EXTRA_SUBJECT via plugins/withShareSubject.js
     });
     resetShareIntent(); // consume first, so a re-render cannot handle the same share twice
     onShareRef.current?.(result);

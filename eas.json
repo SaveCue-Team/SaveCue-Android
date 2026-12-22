@@ -1,0 +1,36 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "base": {
+      "node": "22.14.0",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "development": {
+      "extends": "base",
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "extends": "base",
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_METADATA_URL": "https://savecue-metadata.onrender.com",
+        "EXPO_PUBLIC_DATA_SOURCE": "api-only"
+      }
+    },
+    "production": {
+      "extends": "base",
+      "distribution": "store",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_METADATA_URL": "https://savecue-metadata.onrender.com",
+        "EXPO_PUBLIC_DATA_SOURCE": "api-only"
+      }
+    }
+  }
+}

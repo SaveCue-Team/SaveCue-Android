@@ -1,11 +1,12 @@
 import type { Db, SqlParam } from '../db/types';
-import { BookmarkNotFoundError } from '../domain/errors';
-import { buildSearchText, normalizeTags, removeDiacritics } from '../domain/normalize';
+import { BookmarkNotFoundError, InvalidTagError, InvalidUrlError } from '../domain/errors';
+import { buildSearchText, normalizeTag, normalizeTags, removeDiacritics } from '../domain/normalize';
 import { detectSource } from '../domain/sourceDetector';
 import type {
-  Bookmark, MetadataResult, NewBookmarkInput, Source, Status, UpdateBookmarkInput,
+  Bookmark, BookmarkFile, MetadataResult, NewBookmarkInput, Source, Status, UpdateBookmarkInput,
 } from '../domain/types';
-import { normalizeUrl } from '../domain/urlParser';
+import { isValidHttpUrl, normalizeUrl } from '../domain/urlParser';
+import type { FileStore } from '../files/FileStore';
 import type { BookmarkRepository } from './BookmarkRepository';
 
 export interface RepositoryDeps {
@@ -15,6 +16,8 @@ export interface RepositoryDeps {
   now?: () => number;
   /** null/undefined = metadata stays PENDING (no network). */
   fetchMetadata?: ((url: string) => Promise<MetadataResult>) | null;
+  /** Needed only to save device files / local thumbnails. */
+  files?: FileStore;
   /** Max parallel metadata requests in refreshPendingMetadata (default 3). */
   concurrency?: number;
 }
@@ -31,10 +34,16 @@ interface BookmarkRow {
   remindAt: number | null;
   createdAt: number;
   updatedAt: number;
+  fileUri: string | null;
+  fileName: string | null;
+  fileMimeType: string | null;
+  fileKind: BookmarkFile['kind'] | null;
+  fileSize: number | null;
 }
 
 const COLUMNS =
-  'id, url, title, alias, thumbnailUrl, source, status, metadataStatus, remindAt, createdAt, updatedAt';
+  'id, url, title, alias, thumbnailUrl, source, status, metadataStatus, remindAt, createdAt, updatedAt, ' +
+  'fileUri, fileName, fileMimeType, fileKind, fileSize';
 const SOURCES: readonly string[] = ['youtube', 'tiktok', 'facebook', 'web'];
 const IN_CHUNK = 500; // stay well under SQLite's bound-variable limit
 
@@ -83,60 +92,109 @@ export class SqliteBookmarkRepository implements BookmarkRepository {
 
   async allTags(): Promise<string[]> {
     const rows = await this.deps.db().getAllAsync<{ tag: string }>(
-      'SELECT DISTINCT tag FROM bookmark_tag ORDER BY tag',
+      'SELECT name AS tag FROM tag ORDER BY name',
     );
     return rows.map((r) => r.tag);
+  }
+
+  async createTag(name: string): Promise<string> {
+    const tag = requireTag(name);
+    await this.deps.db().runAsync('INSERT OR IGNORE INTO tag (name) VALUES (?)', [tag]);
+    return tag;
+  }
+
+  async renameTag(oldName: string, newName: string): Promise<string> {
+    const from = normalizeTag(oldName);
+    const to = requireTag(newName);
+    if (from !== to) await this.replaceTag(from, to);
+    return to;
+  }
+
+  async removeTag(name: string): Promise<void> {
+    await this.replaceTag(normalizeTag(name), null);
   }
 
   // ----------------------------------------------------------------- writes
 
   async add(input: NewBookmarkInput): Promise<Bookmark> {
-    const url = normalizeUrl(input.url); // throws InvalidUrlError before touching the DB
-    const source = detectSource(url);
-    const title = cleanText(input.title);
+    const url = input.file ? '' : normalizeUrl(input.url); // throws InvalidUrlError before touching the DB
+    const source: Source = input.file ? 'device' : detectSource(url);
+    const metadataStatus = input.file ? 'DONE' : 'PENDING'; // a file has no page to look up
+    const title = cleanText(input.title) ?? cleanText(input.file?.name);
     const alias = cleanText(input.alias);
     const tags = normalizeTags(input.tags).sort();
     const id = this.deps.newId();
     const ts = this.now();
     const searchText = buildSearchText({ title, alias, tags });
 
-    await this.deps.db().withTransactionAsync(async (tx) => {
-      await tx.runAsync(
-        `INSERT INTO bookmark (${COLUMNS}, searchText)
-         VALUES (?, ?, ?, ?, NULL, ?, 'UNREAD', 'PENDING', NULL, ?, ?, ?)`,
-        [id, url, title, alias, source, ts, ts, searchText],
-      );
-      await insertTags(tx, id, tags);
-    });
+    const copies: string[] = [];
+    let file: BookmarkFile | undefined;
+    let thumbnailUrl: string | null;
+    try {
+      if (input.file) file = { ...input.file, uri: await this.copyLocal(input.file.uri, copies, input.file.name) };
+      // An image bookmark is usually its own thumbnail: share the one copy.
+      thumbnailUrl = file && input.thumbnailUrl === input.file?.uri
+        ? file.uri
+        : await this.storeThumbnail(input.thumbnailUrl, copies);
+
+      await this.deps.db().withTransactionAsync(async (tx) => {
+        await tx.runAsync(
+          `INSERT INTO bookmark (${COLUMNS}, searchText)
+           VALUES (?, ?, ?, ?, ?, ?, 'UNREAD', ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [id, url, title, alias, thumbnailUrl, source, metadataStatus, ts, ts,
+            file?.uri ?? null, file?.name ?? null, file?.mimeType ?? null, file?.kind ?? null, file?.size ?? null,
+            searchText],
+        );
+        await insertTags(tx, id, tags);
+      });
+    } catch (err) {
+      await this.discardFiles(copies); // nothing refers to them
+      throw err;
+    }
 
     // T-09: row is already safe on disk; the network part must never block or fail the save.
-    void this.startMetadataSync(id);
+    if (!file) void this.startMetadataSync(id);
 
     return {
-      id, url, title, alias, thumbnailUrl: null, source,
-      status: 'UNREAD', metadataStatus: 'PENDING', remindAt: null,
+      id, url, title, alias, thumbnailUrl, source, ...(file ? { file } : {}),
+      status: 'UNREAD', metadataStatus, remindAt: null,
       tags, createdAt: ts, updatedAt: ts,
     };
   }
 
   async update(id: string, input: UpdateBookmarkInput): Promise<void> {
-    await this.deps.db().withTransactionAsync(async (tx) => {
-      const row = await tx.getFirstAsync<{ alias: string | null }>(
-        'SELECT alias FROM bookmark WHERE id = ?', [id],
-      );
-      if (!row) throw new BookmarkNotFoundError(id);
+    const copies: string[] = [];
+    let replaced: string | null = null;
+    try {
+      const thumbnail = input.thumbnailUrl === undefined
+        ? undefined
+        : await this.storeThumbnail(input.thumbnailUrl, copies);
 
-      const alias = input.alias === undefined ? row.alias : cleanText(input.alias);
-      await tx.runAsync('UPDATE bookmark SET alias = ?, updatedAt = ? WHERE id = ?', [
-        alias, this.now(), id,
-      ]);
+      await this.deps.db().withTransactionAsync(async (tx) => {
+        const row = await tx.getFirstAsync<{ alias: string | null; thumbnailUrl: string | null; fileUri: string | null }>(
+          'SELECT alias, thumbnailUrl, fileUri FROM bookmark WHERE id = ?', [id],
+        );
+        if (!row) throw new BookmarkNotFoundError(id);
 
-      if (input.tags !== undefined) {
-        await tx.runAsync('DELETE FROM bookmark_tag WHERE bookmarkId = ?', [id]);
-        await insertTags(tx, id, normalizeTags(input.tags));
-      }
-      await this.recomputeSearchText(tx, id);
-    });
+        const alias = input.alias === undefined ? row.alias : cleanText(input.alias);
+        const thumbnailUrl = thumbnail === undefined ? row.thumbnailUrl : thumbnail;
+        await tx.runAsync('UPDATE bookmark SET alias = ?, thumbnailUrl = ?, updatedAt = ? WHERE id = ?', [
+          alias, thumbnailUrl, this.now(), id,
+        ]);
+        // Never drop the bookmark's own file just because it was also the thumbnail.
+        if (row.thumbnailUrl !== thumbnailUrl && row.thumbnailUrl !== row.fileUri) replaced = row.thumbnailUrl;
+
+        if (input.tags !== undefined) {
+          await tx.runAsync('DELETE FROM bookmark_tag WHERE bookmarkId = ?', [id]);
+          await insertTags(tx, id, normalizeTags(input.tags));
+        }
+        await this.recomputeSearchText(tx, id);
+      });
+    } catch (err) {
+      await this.discardFiles(copies);
+      throw err;
+    }
+    await this.discardFiles([replaced]);
   }
 
   async updateStatus(id: string, status: Status): Promise<void> {
@@ -157,11 +215,15 @@ export class SqliteBookmarkRepository implements BookmarkRepository {
   }
 
   async remove(id: string): Promise<void> {
+    let row: { thumbnailUrl: string | null; fileUri: string | null } | null = null;
     await this.deps.db().withTransactionAsync(async (tx) => {
+      row = await tx.getFirstAsync('SELECT thumbnailUrl, fileUri FROM bookmark WHERE id = ?', [id]);
       // Explicit: the transaction connection may not enforce FK cascade.
       await tx.runAsync('DELETE FROM bookmark_tag WHERE bookmarkId = ?', [id]);
       await tx.runAsync('DELETE FROM bookmark WHERE id = ?', [id]);
     });
+    const removed = row as { thumbnailUrl: string | null; fileUri: string | null } | null;
+    await this.discardFiles([removed?.fileUri, removed?.thumbnailUrl]);
   }
 
   // --------------------------------------------------------------- metadata
@@ -227,7 +289,7 @@ export class SqliteBookmarkRepository implements BookmarkRepository {
     }
   }
 
-  /** Single place that writes fetched metadata. Existing title wins (e.g. from EXTRA_SUBJECT). */
+  /** Single place that writes fetched metadata. Existing title (e.g. from EXTRA_SUBJECT) and custom thumbnail win. */
   private async applyMetadata(id: string, r: MetadataResult): Promise<boolean> {
     const source = SOURCES.includes(r.source) ? r.source : null;
     let changed = false;
@@ -236,7 +298,7 @@ export class SqliteBookmarkRepository implements BookmarkRepository {
       const res = await tx.runAsync(
         `UPDATE bookmark
             SET title = COALESCE(title, ?),
-                thumbnailUrl = COALESCE(?, thumbnailUrl),
+                thumbnailUrl = COALESCE(thumbnailUrl, ?),
                 source = COALESCE(?, source),
                 metadataStatus = 'DONE',
                 updatedAt = ?
@@ -273,6 +335,46 @@ export class SqliteBookmarkRepository implements BookmarkRepository {
     ]);
   }
 
+  /** newName null = remove the tag. Bookmarks are never deleted. */
+  private async replaceTag(oldName: string, newName: string | null): Promise<void> {
+    await this.deps.db().withTransactionAsync(async (tx) => {
+      const used = await tx.getAllAsync<{ bookmarkId: string }>(
+        'SELECT bookmarkId FROM bookmark_tag WHERE tag = ?', [oldName],
+      );
+      await tx.runAsync('DELETE FROM bookmark_tag WHERE tag = ?', [oldName]);
+      await tx.runAsync('DELETE FROM tag WHERE name = ?', [oldName]);
+      if (newName) {
+        await tx.runAsync('INSERT OR IGNORE INTO tag (name) VALUES (?)', [newName]);
+      }
+      for (const { bookmarkId } of used) {
+        if (newName) await insertTags(tx, bookmarkId, [newName]);
+        await this.recomputeSearchText(tx, bookmarkId);
+      }
+    });
+  }
+
+  /** http(s) is kept as is, a local URI is copied. Throws InvalidUrlError for anything else. */
+  private async storeThumbnail(value: string | null | undefined, copies: string[]): Promise<string | null> {
+    const uri = cleanText(value);
+    if (!uri || isValidHttpUrl(uri)) return uri;
+    if (!isLocalUri(uri)) throw new InvalidUrlError('Invalid thumbnail URL');
+    return this.copyLocal(uri, copies);
+  }
+
+  private async copyLocal(uri: string, copies: string[], name?: string): Promise<string> {
+    if (!this.deps.files) throw new Error('File storage is not available');
+    const copy = await this.deps.files.save(uri, name);
+    copies.push(copy);
+    return copy;
+  }
+
+  /** Best effort: a leftover file must not turn a finished save/delete into an error. */
+  private async discardFiles(uris: (string | null | undefined)[]): Promise<void> {
+    for (const uri of new Set(uris)) {
+      if (uri && isLocalUri(uri)) await this.deps.files?.remove(uri).catch(() => undefined);
+    }
+  }
+
   private now(): number {
     return (this.deps.now ?? Date.now)();
   }
@@ -291,12 +393,23 @@ function cleanText(v: string | null | undefined): string | null {
   return t ? t : null;
 }
 
+function isLocalUri(uri: string): boolean {
+  return /^(file|content):/i.test(uri);
+}
+
+function requireTag(name: string): string {
+  const tag = normalizeTag(name);
+  if (!tag) throw new InvalidTagError();
+  return tag;
+}
+
 function escapeLike(s: string): string {
   return s.replace(/[\\%_]/g, '\\$&');
 }
 
 async function insertTags(tx: Db, id: string, tags: string[]): Promise<void> {
   for (const tag of tags) {
+    await tx.runAsync('INSERT OR IGNORE INTO tag (name) VALUES (?)', [tag]);
     await tx.runAsync('INSERT OR IGNORE INTO bookmark_tag (bookmarkId, tag) VALUES (?, ?)', [id, tag]);
   }
 }
@@ -324,6 +437,12 @@ function toBookmark(row: BookmarkRow, tags: string[]): Bookmark {
     id: row.id, url: row.url, title: row.title, alias: row.alias,
     thumbnailUrl: row.thumbnailUrl, source: row.source, status: row.status,
     metadataStatus: row.metadataStatus, remindAt: row.remindAt,
+    ...(row.fileUri ? {
+      file: {
+        uri: row.fileUri, name: row.fileName ?? '', mimeType: row.fileMimeType ?? 'application/octet-stream',
+        kind: row.fileKind ?? 'DOCUMENT', ...(row.fileSize === null ? {} : { size: row.fileSize }),
+      },
+    } : {}),
     tags, createdAt: row.createdAt, updatedAt: row.updatedAt,
   };
 }

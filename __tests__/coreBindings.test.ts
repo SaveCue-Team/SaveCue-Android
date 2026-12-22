@@ -1,0 +1,101 @@
+import type { Bookmark as UiBookmark } from '../src/data/contracts';
+import { createCoreBindings } from '../src/data/coreBindings';
+import { LibraryStore } from '../src/data/libraryStore';
+import { runMigrations } from '../src/db/migrations';
+import { SqliteBookmarkRepository } from '../src/repository/sqliteBookmarkRepository';
+import { createBookmarksStore } from '../src/store/bookmarksStore';
+import { createTestDb } from './helpers/nodeSqliteDb';
+
+// The real bindings open expo-sqlite, which does not exist in Node.
+jest.mock('../src/data/apiBindings', () => ({ apiBindings: {} }));
+
+async function setup() {
+  const db = createTestDb();
+  await runMigrations(db);
+  let seq = 0;
+  const repo = new SqliteBookmarkRepository({
+    db: () => db,
+    newId: () => `id-${++seq}`,
+    files: { save: async () => 'file:///app/copy', remove: async () => undefined },
+    fetchMetadata: async (url) => ({ url, title: 'From server', thumbnailUrl: 'https://e.com/t.png', source: 'web' }),
+  });
+  const open = async () => {
+    const library = new LibraryStore(createCoreBindings(createBookmarksStore({ repo })), 'api-first');
+    await library.load();
+    return library;
+  };
+  return { repo, open, library: await open() };
+}
+
+const draft = (over: Partial<UiBookmark> = {}): UiBookmark => ({
+  id: 'local-1', url: 'https://example.com/a', title: 'A', alias: null, thumbnailUrl: null, source: 'web',
+  status: 'UNREAD', remindAt: null, tags: [], createdAt: 1, contentType: 'ARTICLE', ...over,
+});
+
+test('an empty database shows an empty library, never the demo data', async () => {
+  const { library } = await setup();
+  const { bookmarks, tags, notifications } = library.getSnapshot();
+  for (const r of [bookmarks, tags, notifications]) {
+    expect(r).toMatchObject({ status: 'success', isUsingMock: false, data: [] });
+  }
+});
+
+test('created bookmark keeps every field and survives a restart', async () => {
+  const { repo, library, open } = await setup();
+  const remindAt = Date.now() + 60_000;
+  await library.createTag('Nấu Ăn');
+  await library.createBookmark(draft({ alias: 'x', tags: ['nấu ăn'], status: 'DONE', remindAt }));
+  await repo.whenIdle();
+
+  const reopened = await open();
+  expect(reopened.getSnapshot().bookmarks.data).toEqual([expect.objectContaining({
+    id: 'id-1', title: 'A', alias: 'x', tags: ['nấu ăn'], status: 'DONE', remindAt,
+    thumbnailUrl: 'https://e.com/t.png',
+  })]);
+  expect(reopened.getSnapshot().tags.data).toEqual(['nấu ăn']);
+});
+
+test('update, tag rename, tag removal and delete reach SQLite', async () => {
+  const { repo, library } = await setup();
+  await library.createTag('old');
+  const { id } = await library.createBookmark(draft({ tags: ['old'] }));
+  await library.update(id, { alias: 'new alias', tags: ['old'], status: 'IN_PROGRESS', remindAt: null });
+  expect(await repo.get(id)).toMatchObject({ alias: 'new alias', status: 'IN_PROGRESS' });
+  await library.renameTag('old', 'New');
+  expect((await repo.get(id))?.tags).toEqual(['new']);
+  await library.removeTag('new');
+  expect((await repo.get(id))?.tags).toEqual([]);
+  await library.removeBookmark(id);
+  expect(await repo.list()).toEqual([]);
+});
+
+test('device files, custom thumbnails and unused tags survive a restart', async () => {
+  const { repo, library, open } = await setup();
+  const file = { uri: 'content://x', name: 'x.pdf', mimeType: 'application/pdf', kind: 'DOCUMENT' as const };
+  await library.createTag('unused');
+  await library.createBookmark(draft({ url: '', source: 'device', title: 'x.pdf', file }));
+  await library.createBookmark(draft({ thumbnailUrl: 'https://me.com/t.png' }));
+  await repo.whenIdle();
+  const { bookmarks, tags } = (await open()).getSnapshot();
+  expect(tags.data).toEqual(['unused']);
+  expect(bookmarks.data).toEqual(expect.arrayContaining([
+    expect.objectContaining({ source: 'device', contentType: 'DOCUMENT', file: { ...file, uri: 'file:///app/copy' } }),
+    expect.objectContaining({ source: 'web', thumbnailUrl: 'https://me.com/t.png' }),
+  ]));
+});
+
+test('only due reminders become notifications, and they can be marked read', async () => {
+  const { repo, library } = await setup();
+  const due = await repo.add({ url: 'https://example.com/due', title: 'Due' });
+  const later = await repo.add({ url: 'https://example.com/later', title: 'Later' });
+  await repo.setReminder(due.id, Date.now() - 1000);
+  await repo.setReminder(later.id, Date.now() + 60_000);
+  await repo.whenIdle();
+  await library.load();
+  const [notification, ...rest] = library.getSnapshot().notifications.data;
+  expect(rest).toEqual([]);
+  expect(notification).toMatchObject({ bookmarkId: due.id, isRead: false });
+  await library.markRead(notification.id);
+  await library.load();
+  expect(library.getSnapshot().notifications.data[0].isRead).toBe(true);
+});
