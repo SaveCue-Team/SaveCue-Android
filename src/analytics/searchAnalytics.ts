@@ -1,32 +1,21 @@
 import { trackEvent } from './analyticsService';
 
-/**
- * Track a completed user-initiated search.
- * Never send the actual search query.
- */
 export function trackSearch(
   query: string,
   hasFilter: boolean,
   resultCount: number,
 ): void {
-  if (
-    !Number.isInteger(resultCount) ||
-    resultCount < 0
-  ) {
+  if (!Number.isInteger(resultCount) || resultCount < 0) {
     return;
   }
 
-  void trackEvent('search', {
+  void trackEvent('bookmark_search', {
     has_query: query.trim().length > 0,
     has_filter: hasFilter,
     result_count: resultCount,
   });
 }
 
-/**
- * Track elapsed time between starting a search
- * and selecting a result.
- */
 export function trackSearchResultOpened(
   startedAt: number,
   openedAt: number = Date.now(),

@@ -47,7 +47,7 @@ export type AnalyticsEventMap = {
   };
 
   // Search
-  search: {
+  bookmark_search: {
     has_query: boolean;
     has_filter: boolean;
     result_count: number;
@@ -79,8 +79,7 @@ export type AnalyticsEventMap = {
   };
 };
 
-export type AnalyticsEventName =
-  keyof AnalyticsEventMap;
+export type AnalyticsEventName = keyof AnalyticsEventMap;
 
-export type AnalyticsEventParams<
-  T extends AnalyticsEventName
+export type AnalyticsEventParams<T extends AnalyticsEventName> =
+  AnalyticsEventMap[T];

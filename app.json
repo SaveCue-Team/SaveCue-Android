@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.savecue.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -44,7 +45,10 @@
           "disableIOS": true
         }
       ],
-      "./plugins/withOpenContentQueries"
+      "./plugins/withOpenContentQueries",
+      "@react-native-firebase/app",
+      "@react-native-firebase/analytics",
+      "@react-native-firebase/crashlytics"
     ],
     "experiments": {
       "typedRoutes": true,

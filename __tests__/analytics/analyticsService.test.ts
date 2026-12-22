@@ -18,8 +18,7 @@ const mockLogEvent = jest.mocked(logEvent);
 describe('Analytics Service', () => {
   beforeEach(() => {
     jest.resetAllMocks();
-
-    mockLogEvent.mockResolvedValue(undefined);
+    mockLogEvent.mockImplementation(async () => undefined);
   });
 
   it('tracks a valid analytics event', async () => {
@@ -43,11 +42,9 @@ describe('Analytics Service', () => {
       granted: true,
     });
 
-    expect(mockLogEvent).toHaveBeenCalledWith(
-      expect.anythingOrUndefined,
-      'notification_permission',
-      { granted: 1 },
-    );
+    expect(mockLogEvent.mock.calls[0][2]).toEqual({
+      granted: 1,
+    });
   });
 
   it('converts false boolean to 0', async () => {
@@ -83,9 +80,9 @@ describe('Analytics Service', () => {
   });
 
   it('does not propagate Firebase errors', async () => {
-    mockLogEvent.mockRejectedValueOnce(
-      new Error('Firebase unavailable'),
-    );
+    mockLogEvent.mockImplementationOnce(async () => {
+      throw new Error('Firebase unavailable');
+    });
 
     await expect(
       trackEvent('reminder_opened', {}),

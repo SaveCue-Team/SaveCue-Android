@@ -1,21 +1,16 @@
+
 import {
-    getAnalytics,
-    logEvent,
+  getAnalytics,
+  logEvent,
 } from '@react-native-firebase/analytics';
 
 import type {
-    AnalyticsEventName,
-    AnalyticsEventParams,
+  AnalyticsEventName,
+  AnalyticsEventParams,
 } from './events';
 
-type FirebaseEventParams = Record<
-  string,
-  string | number
->;
+type FirebaseEventParams = Record<string, string | number>;
 
-/**
- * Normalize event parameters for Firebase Analytics.
- */
 function normalizeParams(
   params: object,
 ): FirebaseEventParams {
@@ -37,12 +32,6 @@ function normalizeParams(
   return normalized;
 }
 
-/**
- * Track a typed analytics event.
- *
- * Monitoring failures must not interrupt
- * application functionality.
- */
 export async function trackEvent<
   T extends AnalyticsEventName
 >(
@@ -50,7 +39,7 @@ export async function trackEvent<
   params: AnalyticsEventParams<T>,
 ): Promise<void> {
   try {
-    await logEvent(
+    await logEvent<AnalyticsEventName>(
       getAnalytics(),
       event,
       normalizeParams(params),
