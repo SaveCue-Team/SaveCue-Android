@@ -1,0 +1,324 @@
+
+import { useState, useEffect } from 'react';
+
+import {
+    View,
+    Text,
+    Image,
+    Pressable,
+    StyleSheet,
+} from 'react-native';
+
+import { Feather } from '@expo/vector-icons';
+import type { BookmarkRecord } from '../../types/bookmark';
+
+import TagChip from '../common/TagChip';
+import StatusBadge from '../common/StatusBadge';
+
+import {
+    colors,
+    spacing,
+    radius,
+    typography,
+} from '../../theme';
+
+export type BookmarkCardData = BookmarkRecord;
+
+type BookmarkCardProps = {
+    bookmark: BookmarkCardData;
+    onPressDetails: (id: string) => void;
+    onPressStatus: (id: string) => void;
+};
+
+const SOURCE_LABELS = {
+    youtube: 'YouTube',
+    tiktok: 'TikTok',
+    facebook: 'Facebook',
+    web: 'Web',
+    device: 'Thiết bị',
+} as const;
+
+function formatDate(value: number | string) {
+    let date: Date;
+
+    if (typeof value === 'number') {
+        date = new Date(
+            value < 100000000000 ? value * 1000 : value
+        );
+    } else {
+        date = new Date(value);
+    }
+
+    if (Number.isNaN(date.getTime())) {
+        return '--/--/----';
+    }
+
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+
+    return `${day}/${month}/${year}`;
+}
+
+function formatReminder(timestamp: number) {
+    const date = new Date(timestamp);
+
+    if (Number.isNaN(date.getTime())) {
+        return 'Thời gian không hợp lệ';
+    }
+
+    const now = new Date();
+
+    const time = [
+        String(date.getHours()).padStart(2, '0'),
+        String(date.getMinutes()).padStart(2, '0'),
+    ].join(':');
+
+    const isToday =
+        date.getDate() === now.getDate() &&
+        date.getMonth() === now.getMonth() &&
+        date.getFullYear() === now.getFullYear();
+
+    const isTomorrow = (() => {
+        const tomorrow = new Date(now);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+
+        return (
+            date.getDate() === tomorrow.getDate() &&
+            date.getMonth() === tomorrow.getMonth() &&
+            date.getFullYear() === tomorrow.getFullYear()
+        );
+    })();
+
+    const dayLabel = isToday
+        ? 'Hôm nay'
+        : isTomorrow
+            ? 'Ngày mai'
+            : formatDate(timestamp);
+
+    return `${dayLabel}, ${time}`;
+}
+
+export default function BookmarkCard({
+    bookmark,
+    onPressDetails,
+    onPressStatus,
+}: BookmarkCardProps) {
+    const [imageFailed, setImageFailed] = useState(false);
+
+    useEffect(() => {
+        setImageFailed(false);
+    }, [bookmark.thumbnailUrl]);
+
+    const displayTitle =
+        bookmark.alias?.trim() ||
+        bookmark.title?.trim() ||
+        bookmark.url;
+
+    const originalTitle =
+        bookmark.alias?.trim() &&
+            bookmark.title?.trim()
+            ? bookmark.title.trim()
+            : null;
+
+    const showThumbnail =
+        !!bookmark.thumbnailUrl && !imageFailed;
+
+    return (
+        <View style={styles.container}>
+            <View style={styles.mainContent}>
+                {showThumbnail ? (
+                    <Image
+                        source={{ uri: bookmark.thumbnailUrl! }}
+                        style={styles.thumbnail}
+                        resizeMode="cover"
+                        onError={() => setImageFailed(true)}
+                    />
+                ) : (
+                    <View style={styles.thumbnailPlaceholder}>
+                        <Feather
+                            name={bookmark.file?.kind === 'DOCUMENT' ? 'file-text' : 'image'}
+                            size={24}
+                            color={colors.textSecondary}
+                        />
+                    </View>
+                )}
+
+                <View style={styles.information}>
+                    <Text
+                        style={styles.title}
+                        numberOfLines={1}
+                    >
+                        {displayTitle}
+                    </Text>
+
+                    {originalTitle && (
+                        <Text
+                            style={styles.source}
+                            numberOfLines={1}
+                        >
+                            {originalTitle}
+                        </Text>
+                    )}
+
+                    <Text
+                        style={styles.source}
+                        numberOfLines={1}
+                    >
+                        {SOURCE_LABELS[bookmark.source]}
+                        {' · '}
+                        {formatDate(bookmark.createdAt)}
+                    </Text>
+                </View>
+            </View>
+
+            <View style={styles.metadata}>
+                <View style={styles.tags}>
+                    {bookmark.tags.map((tag) => (
+                        <TagChip
+                            key={tag}
+                            label={tag}
+                        />
+                    ))}
+                </View>
+
+                <Pressable
+                    onPress={() => onPressStatus(bookmark.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Thay đổi trạng thái: ${bookmark.status}`}
+                    hitSlop={6}
+                    style={({ pressed }) => [
+                        styles.status,
+                        pressed && styles.pressed,
+                    ]}
+                >
+                    <StatusBadge status={bookmark.status} />
+                </Pressable>
+
+                <Pressable
+                    onPress={() => onPressDetails(bookmark.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Chi tiết bookmark"
+                    style={({ pressed }) => [
+                        styles.detailButton,
+                        pressed && styles.pressed,
+                    ]}
+                >
+                    <Text style={styles.detailText}>
+                        Chi tiết
+                    </Text>
+                </Pressable>
+            </View>
+
+            {bookmark.remindAt !== null && (
+                <View style={styles.reminder}>
+                    <Feather
+                        name="bell"
+                        size={12}
+                        color={colors.error}
+                    />
+
+                    <Text style={styles.reminderText}>
+                        {formatReminder(bookmark.remindAt)}
+                    </Text>
+                </View>
+            )}
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: {
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: radius.lg,
+        padding: spacing.md,
+        gap: spacing.sm,
+    },
+
+    mainContent: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: spacing.sm,
+    },
+
+    thumbnail: {
+        width: 76,
+        height: 76,
+        borderRadius: radius.sm,
+    },
+
+    thumbnailPlaceholder: {
+        width: 76,
+        height: 76,
+        borderRadius: radius.sm,
+        backgroundColor: colors.background,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+
+    information: {
+        flex: 1,
+        gap: spacing.xs,
+    },
+
+    title: {
+        ...typography.body,
+        fontWeight: '700',
+        color: colors.textPrimary,
+    },
+
+    source: {
+        ...typography.caption,
+        color: colors.textSecondary,
+    },
+
+    metadata: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
+    },
+
+    tags: {
+        flex: 1,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: spacing.xs,
+        minWidth: 0,
+    },
+
+    status: {
+        flexShrink: 0,
+    },
+
+    detailButton: {
+        paddingHorizontal: spacing.sm,
+        paddingVertical: 1,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: radius.sm,
+    },
+
+    detailText: {
+        ...typography.caption,
+        fontWeight: '600',
+        color: colors.textPrimary,
+    },
+
+    reminder: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.xs,
+    },
+
+    reminderText: {
+        ...typography.caption,
+        color: colors.error,
+        fontWeight: '600',
+    },
+
+    pressed: {
+        opacity: 0.6,
+    },
+});
