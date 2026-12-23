@@ -53,3 +53,20 @@ Những điểm này không ảnh hưởng tới phần việc hiện tại nên
 | Ký APK (T-16) | Keystore trong GitHub Secrets | Keystore do **EAS tạo và lưu** (credentials của project `@nefen22/SaveCue`), không có trong repo hay GitHub | Vẫn đúng yêu cầu "không commit thông tin ký". `android/` vẫn không commit |
 
 ---
+
+## Reminder UI improvements after testing (2026-12-23)
+
+These details supplement T-11/T-12 and are pending team review.
+
+| ID | Classification | Priority | Implemented behavior |
+|---|---|---|---|
+| REM-UI-01 | Bug / Android compatibility | Medium | Request PUBLIC lock screen visibility for the reminder channel. |
+| REM-UI-02 | UX improvement | High | Populate a new editor with the local date and time; preserve existing reminder values. |
+| REM-UI-03 | UX improvement | High | Default to Date.now() + 60,000 ms, formatted to HH:mm, including date/month/year rollover. |
+| REM-UI-04 | UX improvement | Medium | Request a text keyboard for manual time entry; retain HH:mm validation and the native picker. |
+
+Defaults live only in the editor draft until Save. Closing an untouched default needs no discard confirmation; discarding edits preserves the previous reminder. Both calling screens mount the editor only while it is open, so reopening a new reminder recalculates the default.
+
+Device verification remains pending: check Android and SaveCue lock screen notification settings, notification delivery while locked, actual keyboard layout, create/edit/cancel/reopen, and midnight rollover. Existing Android channels can retain their previous configuration; the app does not delete channels automatically. Uninstalling to test a fresh channel removes local SQLite data. PUBLIC visibility allows reminder content to appear on the lock screen, subject to Android and user settings.
+
+Use REM-UI-01 through REM-UI-04 as Evaluation & Improvement evidence only after recording device retest results. Minute precision means the displayed default can be less than 60 seconds ahead; the existing future-time validation still applies when saving.

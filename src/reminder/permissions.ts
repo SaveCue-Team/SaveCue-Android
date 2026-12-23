@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
+import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
 
 import { Platform } from 'react-native';
 
@@ -22,6 +22,7 @@ export async function setupNotificationChannel(): Promise<void> {
       importance: AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
       sound: 'default',
+      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
     },
   );
 }
