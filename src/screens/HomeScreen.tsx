@@ -20,7 +20,6 @@ import {
 
 import { Feather } from '@expo/vector-icons';
 
-import IconButton from '../components/common/IconButton';
 import SearchBar from '../components/common/SearchBar';
 import FilterChip from '../components/common/FilterChip';
 import ConfirmDialog from '../components/common/ConfirmDialog';

@@ -7,7 +7,6 @@ import {
     Image,
     Pressable,
     Alert,
-    Linking,
     StyleSheet,
 } from 'react-native';
 
@@ -16,6 +15,7 @@ import type { BookmarkRecord } from '../../types/bookmark';
 
 import TagChip from '../common/TagChip';
 import StatusBadge from '../common/StatusBadge';
+import { openContent } from '../../linking/openContent';
 import { openBookmarkFile } from '../../services/bookmarkContent';
 
 import {
@@ -127,19 +127,24 @@ export default function BookmarkCard({
     const showThumbnail =
         !!bookmark.thumbnailUrl && !imageFailed;
 
-    const [contentError, setContentError] = useState('');
-
+    // Same rules as BookmarkDetailScreen: open in the matching app when possible
+    // (and report content_opened), show an error instead of failing silently.
     const handleOpenLink = async () => {
         try {
-            setContentError('');
             if (bookmark.file) await openBookmarkFile(bookmark.file);
-            else await Linking.openURL(bookmark.url);
+            else if (bookmark.source !== 'device') {
+                const openedIn = await openContent({ url: bookmark.url, source: bookmark.source });
+                if (openedIn === 'failed') throw new Error('Không thể mở liên kết trên thiết bị này.');
+            }
 
             if (bookmark.status === 'UNREAD') {
                 await onOpenSource(bookmark.id);
             }
         } catch (error) {
-            setContentError(error instanceof Error ? error.message : 'Đường dẫn hoặc file không còn truy cập được trên thiết bị.');
+            Alert.alert(
+                'Không mở được nội dung',
+                error instanceof Error ? error.message : 'Đường dẫn hoặc file không còn truy cập được trên thiết bị.',
+            );
         }
     };
 
