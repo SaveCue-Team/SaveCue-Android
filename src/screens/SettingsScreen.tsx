@@ -152,7 +152,7 @@ export default function SettingsScreen({
                 />
             </SettingsSection>
 
-            <SettingsSection title="Thư viện & hiển thị">
+            <View style={styles.card}>
                 <SettingsRow
                     icon="tag"
                     title="Quản lý thẻ"
@@ -163,22 +163,7 @@ export default function SettingsScreen({
                     }
                     onPress={() => setShowTagManagement(true)}
                 />
-                <View style={styles.rowDivider} />
-                <SettingsRow
-                    icon="sun"
-                    title="Giao diện"
-                    description="Tùy chỉnh giao diện ứng dụng"
-                    trailingText="Sáng"
-                    onPress={() => showNotAvailable('Giao diện')}
-                />
-                <View style={styles.rowDivider} />
-                <SettingsRow
-                    icon="image"
-                    title="Quyền ảnh & tệp"
-                    description="Chỉ truy cập nội dung bạn chọn"
-                    onPress={() => showNotAvailable('Quyền ảnh & tệp')}
-                />
-            </SettingsSection>
+            </View>
 
             <View style={styles.card}>
                 <SettingsRow
