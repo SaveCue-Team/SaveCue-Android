@@ -1,12 +1,19 @@
 import { initDatabase } from '../db/database';
+import { cancelNotification } from '../reminder/notificationService';
 import { bookmarkRepository } from '../repository';
 import { createBookmarksStore } from './bookmarksStore';
 
 export type { BookmarksState } from './bookmarksStore';
 
 /**
- * The app's bookmark store. Screens use only this hook (T-04), e.g.
- *   const items = useBookmarks((s) => s.items);
- *   useEffect(() => { useBookmarks.getState().init(); }, []); // once, in app/_layout.tsx
+ * The app's bookmark store.
  */
-export const useBookmarks = createBookmarksStore({ repo: bookmarkRepository, ready: initDatabase });
+export const useBookmarks = createBookmarksStore({
+  repo: bookmarkRepository,
+
+  ready: initDatabase,
+
+  beforeRemove: async (id) => {
+    await cancelNotification(id);
+  },
+});

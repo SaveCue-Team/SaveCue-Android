@@ -23,6 +23,7 @@
     "expo-image": "~58.0.19",
     "expo-intent-launcher": "~58.0.3",
     "expo-linking": "~58.0.17",
+    "expo-notifications": "~58.1.12",
     "expo-router": "~58.1.0",
     "expo-share-intent": "^9.0.0",
     "expo-splash-screen": "~58.0.15",
@@ -63,13 +64,14 @@
   },
   "private": true,
   "jest": {
-    "preset": "jest-expo",
-    "setupFilesAfterEnv": [
-      "<rootDir>/__tests__/helpers/firebaseMocks.ts"
-    ],
-    "testPathIgnorePatterns": [
-      "/node_modules/",
-      "/__tests__/helpers/"
-    ]
+      "preset": "jest-expo",
+      "setupFilesAfterEnv": [
+          "<rootDir>/__tests__/helpers/firebaseMocks.ts",
+          "<rootDir>/__tests__/helpers/notificationMocks.ts"
+      ],
+      "testPathIgnorePatterns": [
+          "/node_modules/",
+          "/__tests__/helpers/"
+      ]
   }
 }
