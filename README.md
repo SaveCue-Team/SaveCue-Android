@@ -41,7 +41,12 @@ adb version
    npm install
    ```
 
-3. (Optional) Create `.env.local` to fetch automatic titles and thumbnails. See
+3. Put the Firebase config file `google-services.json` in the project root. Ask the Firebase project
+   owner for it (project `savecue-ec421`, Android app `com.savecue.app`). It is git-ignored: never
+   commit it. Without it, `npm run android` and `npx expo prebuild` fail with
+   `Cannot copy google-services.json`. EAS builds do not need it locally (see
+   [Release APK (EAS Build)](#release-apk-eas-build)).
+4. (Optional) Create `.env.local` to fetch automatic titles and thumbnails. See
    [Optional: metadata server](#optional-metadata-server).
 
 ## Phone setup (both options)
@@ -193,13 +198,42 @@ SaveCue can fetch automatic titles and thumbnails from a metadata server. Create
 project root:
 
 ```bash
-EXPO_PUBLIC_METADATA_URL=http://<metadata-server-host>:<port>
+EXPO_PUBLIC_METADATA_URL=https://savecue-metadata.onrender.com
 ```
+
+The production server is `https://savecue-metadata.onrender.com` (Render, free plan; source in
+`api/` of the [SaveCue](https://github.com/SaveCue-Team/SaveCue) repository). You can also run it
+locally and use `http://<your-computer-ip>:<port>`.
 
 - Use the base URL **without** `/metadata`. The app adds that path itself.
 - Without this variable, the app uses mock metadata.
 - Restart Metro after you change it: stop `npm start` and run it again.
 - This variable is public and is bundled into the app. Never put secrets in it.
+
+## Release APK (EAS Build)
+
+Installable APKs are built in the cloud with [EAS Build](https://docs.expo.dev/build/introduction/).
+The Expo project is `@nefen22/SaveCue` (`extra.eas.projectId` in `app.json`).
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build --platform android --profile preview
+```
+
+- Build from an up-to-date `main` with a clean working tree: EAS uploads your local folder, not
+  the GitHub branch.
+- Profiles (`eas.json`): `development` (dev client), `preview` (APK for testers),
+  `production` (APK, version code increased by EAS). `preview` and `production` set
+  `EXPO_PUBLIC_METADATA_URL` to the production server and `EXPO_PUBLIC_DATA_SOURCE=api-only`, so the
+  app never falls back to demo data.
+- `google-services.json` comes from the secret EAS file variable `GOOGLE_SERVICES_JSON`, read by
+  `app.config.js`. To replace it:
+  `npx eas-cli@latest env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret --environment preview --environment production --environment development`.
+- The keystore is created and stored by EAS. Do not commit keystores or `android/`.
+- APK size: `expo-build-properties` builds only arm64-v8a, armeabi-v7a and x86_64 (phones and the
+  standard Android Studio emulator) and compresses native libraries. The APK is about 42 MB.
+- The free plan has a limited number of builds per month, and failed builds count. Run the checks
+  below and `npx expo prebuild -p android --clean` before starting a build.
 
 ## Checks
 
@@ -212,6 +246,9 @@ npm run lint          # expo lint
 ```
 
 Tests live in `__tests__/`. The folder `__tests__/helpers/` is not treated as a test file.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the same three checks on every pull request and
+fails if a keystore, `.env`, `android/`, `ios/` or a Firebase config file is committed.
 
 ## Troubleshooting
 
@@ -228,3 +265,7 @@ Tests live in `__tests__/`. The folder `__tests__/helpers/` is not treated as a 
   appears after you pick the server.
 - **Metadata is not fetched**: check that `EXPO_PUBLIC_METADATA_URL` is set in `.env.local` and that
   you restarted Metro.
+- **`Cannot copy google-services.json`**: the Firebase config file is missing from the project root.
+  See [First-time setup](#first-time-setup).
+- **A reminder arrives late**: some phones (Xiaomi, Oppo, Samsung with strong battery saving) delay
+  notifications even with the exact alarm permission. Turn off battery optimization for SaveCue.
