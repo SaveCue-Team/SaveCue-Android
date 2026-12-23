@@ -37,15 +37,19 @@ export interface BookmarksState {
 
 export interface StoreDeps {
   repo: BookmarkRepository;
-  /** Resolves when the repository is usable (e.g. initDatabase). */
   ready?: () => Promise<unknown>;
-}
 
+  beforeRemove?: (id: string) => Promise<void>;
+}
 /**
  * Screens use the hook this returns; they never touch the repository (T-04).
  * Every write goes to the repository, then the list is reloaded from it (SQLite is the source of truth).
  */
-export function createBookmarksStore({ repo, ready }: StoreDeps) {
+export function createBookmarksStore({
+  repo,
+  ready,
+  beforeRemove,
+}: StoreDeps) {
   let initPromise: Promise<void> | null = null;
   let loadSeq = 0; // only the newest load() may write its result (typing fast in search)
 
@@ -105,7 +109,11 @@ export function createBookmarksStore({ repo, ready }: StoreDeps) {
       update: (id, input) => writeThenReload(() => repo.update(id, input)),
       updateStatus: (id, status) => writeThenReload(() => repo.updateStatus(id, status)),
       setReminder: (id, remindAt) => writeThenReload(() => repo.setReminder(id, remindAt)),
-      remove: (id) => writeThenReload(() => repo.remove(id)),
+      remove: (id) =>
+        writeThenReload(async () => {
+          await beforeRemove?.(id);
+          await repo.remove(id);
+        }),
       createTag: (name) => writeThenReload(() => repo.createTag(name)),
       renameTag: (oldName, newName) => writeThenReload(() => repo.renameTag(oldName, newName)),
       removeTag: (name) => writeThenReload(() => repo.removeTag(name)),

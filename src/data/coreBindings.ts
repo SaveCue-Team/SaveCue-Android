@@ -1,5 +1,6 @@
 import { normalizeTag } from '../domain/normalize';
 import type { Bookmark as CoreBookmark } from '../domain/types';
+import type { ReminderService } from '../reminder/reminderService';
 import type { createBookmarksStore } from '../store/bookmarksStore';
 import { createPersonalNotification } from '../types/notification';
 import { getNewTagError } from '../utils/tags';
@@ -7,12 +8,34 @@ import type { ApiBindings, Bookmark, BookmarkChanges } from './contracts';
 import { DataError } from './errors';
 
 type CoreStore = ReturnType<typeof createBookmarksStore>;
-
+type ReminderActions = Pick<
+    ReminderService,
+    'setBookmarkReminder' | 'cancelBookmarkReminder'
+>;
 /**
  * Connects the UI data layer to the Android core store (SQLite).
  * The core has no storage for notification read flags, so those last until the app restarts.
  */
-export function createCoreBindings(store: CoreStore): ApiBindings {
+export function createCoreBindings(
+    store: CoreStore,
+    reminders?: ReminderActions,
+): ApiBindings {
+    const setReminder = async (
+        id: string,
+        remindAt: number | null,
+    ): Promise<void> => {
+        // Preserve existing store-only behavior for tests.
+        if (!reminders) {
+            await store.getState().setReminder(id, remindAt);
+            return;
+        }
+
+        if (remindAt === null) {
+            await reminders.cancelBookmarkReminder(id);
+        } else {
+            await reminders.setBookmarkReminder(id, remindAt);
+        }
+    };    
     const readNotifications = new Set<string>();
     let reading: Promise<{ items: CoreBookmark[]; tags: string[] }> | null = null;
 
@@ -73,7 +96,9 @@ export function createCoreBindings(store: CoreStore): ApiBindings {
                 });
                 try {
                     if (bookmark.status !== 'UNREAD') await store.getState().updateStatus(id, bookmark.status);
-                    if (bookmark.remindAt !== null) await store.getState().setReminder(id, bookmark.remindAt);
+                    if (bookmark.remindAt !== null) {
+                        await setReminder(id, bookmark.remindAt);
+                    }
                 } catch (error) {
                     // The form will report failure, so do not leave a half-saved row to be duplicated on retry.
                     await store.getState().remove(id).catch(() => undefined);
@@ -91,7 +116,9 @@ export function createCoreBindings(store: CoreStore): ApiBindings {
                 }
                 if (alias !== undefined || tags !== undefined) await store.getState().update(id, { alias, tags });
                 if (status !== undefined && status !== current.status) await store.getState().updateStatus(id, status);
-                if (reminderChanged) await store.getState().setReminder(id, remindAt);
+                if (reminderChanged) {
+                    await setReminder(id, remindAt);
+                }
                 return toUiBookmark(await find(id));
             },
 

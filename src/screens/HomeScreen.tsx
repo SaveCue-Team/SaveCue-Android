@@ -1,28 +1,29 @@
-import { useState, useEffect, useRef } from 'react';
 import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import type { AppNotification } from '../types/notification';
-import { useLibrary } from '../hooks/useLibrary';
-import LoadingState from '../components/states/LoadingState';
 import ErrorState from '../components/states/ErrorState';
+import LoadingState from '../components/states/LoadingState';
+import { useLibrary } from '../hooks/useLibrary';
+import type { AppNotification } from '../types/notification';
 
 import {
-    View,
-    Text,
-    ScrollView,
+    Alert,
+    BackHandler,
     Keyboard,
     Pressable,
+    ScrollView,
     StyleSheet,
-    BackHandler,
+    Text,
+    View,
     type GestureResponderEvent,
 } from 'react-native';
 
 import { Feather } from '@expo/vector-icons';
 
+import ConfirmDialog from '../components/common/ConfirmDialog';
+import FilterChip from '../components/common/FilterChip';
 import IconButton from '../components/common/IconButton';
 import SearchBar from '../components/common/SearchBar';
-import FilterChip from '../components/common/FilterChip';
-import ConfirmDialog from '../components/common/ConfirmDialog';
 import EmptyState from '../components/states/EmptyState';
 import type { AddBookmarkInitialData, BookmarkContentType } from '../types/bookmark';
 
@@ -34,17 +35,22 @@ import BookmarkCard, {
     type BookmarkCardData,
 } from '../components/bookmark/BookmarkCard';
 
-import NotificationScreen from './NotificationScreen';
-import SettingsScreen from './SettingsScreen';
 import BookmarkDetailScreen from './BookmarkDetailScreen';
 import EditBookmarkScreen from './EditBookmarkScreen';
+import NotificationScreen from './NotificationScreen';
+import SettingsScreen from './SettingsScreen';
 
 import {
     colors,
-    spacing,
     radius,
+    spacing,
     typography,
 } from '../theme';
+
+import { trackReminderOpened } from '../analytics/reminderAnalytics';
+import { useReminderNavigation } from '../reminder/navigationStore';
+
+import { usePathname } from 'expo-router';
 
 type BookmarkStat = {
     count: number;
@@ -135,6 +141,12 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
     const [searchQuery, setSearchQuery] = useState('');
 
     const library = useLibrary();
+    const pendingReminder = useReminderNavigation(
+        (state) => state.pending,
+    );
+
+    const pathname = usePathname();
+    const isFocused = pathname === '/';
     const bookmarks = library.bookmarks.data;
     const notifications = library.notifications.data;
     const tags = library.tags.data;
@@ -695,6 +707,81 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
         }
     };
 
+// Reminder: open bookmark from Android notification.
+useEffect(() => {
+    if (!pendingReminder || !isFocused) {
+        return;
+    }
+
+    if (library.bookmarks.status !== 'success') {
+        return;
+    }
+
+    if (library.bookmarks.source !== 'api') {
+        return;
+    }
+
+    if (
+        library.pending ||
+        isAddBookmarkVisible ||
+        isEditingBookmark
+    ) {
+        return;
+    }
+
+    const frame = requestAnimationFrame(() => {
+        const navigation =
+            useReminderNavigation.getState();
+
+        if (
+            navigation.pending?.responseKey !==
+            pendingReminder.responseKey
+        ) {
+            return;
+        }
+
+        const exists = bookmarks.some(
+            (bookmark) =>
+                bookmark.id === pendingReminder.bookmarkId,
+        );
+
+        navigation.consume(
+            pendingReminder.responseKey,
+        );
+
+        if (!exists) {
+            Alert.alert(
+                'SaveCue',
+                'Bookmark không còn tồn tại.',
+            );
+
+            return;
+        }
+
+        Keyboard.dismiss();
+
+        setActiveTab('HOME');
+        setPendingStatusBookmarkId(null);
+        setSelectedBookmarkId(
+            pendingReminder.bookmarkId,
+        );
+
+        trackReminderOpened();
+    });
+
+    return () => cancelAnimationFrame(frame);
+}, [
+    pendingReminder,
+    isFocused,
+    library.bookmarks.status,
+    library.bookmarks.source,
+    library.pending,
+    bookmarks,
+    isAddBookmarkVisible,
+    isEditingBookmark,
+]);
+
+    // Existing BackHandler - keep unchanged.
     useEffect(() => {
         const backHandler = BackHandler.addEventListener(
             'hardwareBackPress',
