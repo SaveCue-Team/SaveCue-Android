@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { trackSaveFailure, trackSaveSuccess } from '@/analytics';
 import { useLibrary } from '@/hooks/useLibrary';
 import AddBookmarkScreen from '@/screens/AddBookmarkScreen';
 
@@ -19,7 +20,12 @@ export default function AddRoute() {
             onAddTag={(name) => actions.createTag(name)}
             onClose={() => (router.canGoBack() ? router.back() : router.replace('/'))}
             onSave={async (bookmark) => {
-                await actions.createBookmark(bookmark);
+                try {
+                    trackSaveSuccess(await actions.createBookmark(bookmark), 'share');
+                } catch (error) {
+                    trackSaveFailure(error, 'share');
+                    throw error;
+                }
             }}
         />
     );

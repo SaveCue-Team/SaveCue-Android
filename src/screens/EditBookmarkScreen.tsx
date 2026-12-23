@@ -116,31 +116,8 @@ export default function EditBookmarkScreen({
         remindAt: number | null;
     } | null>(null);
 
-    useEffect(() => {
-        setAlias(bookmark.alias ?? '');
-        setSelectedTags(bookmark.tags);
-        setSelectedStatus(bookmark.status);
-
-        setReminderEnabled(bookmark.remindAt !== null);
-
-        setReminderDate(
-            bookmark.remindAt !== null
-                ? formatDate(bookmark.remindAt)
-                : ''
-        );
-
-        setReminderTime(
-            bookmark.remindAt !== null
-                ? formatTime(bookmark.remindAt)
-                : ''
-        );
-
-        setReminderModalVisible(false);
-        setTagModalVisible(false);
-        setConfirmAction(null);
-        setPendingChanges(null);
-        setImageFailed(false);
-    }, [bookmark.id]);
+    // The form state is initialised from `bookmark` once; HomeScreen passes key={bookmark.id},
+    // so opening another bookmark remounts this screen with fresh state.
 
 
     const displayTitle =
