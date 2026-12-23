@@ -23,7 +23,6 @@ import { Feather } from '@expo/vector-icons';
 
 import ConfirmDialog from '../components/common/ConfirmDialog';
 import FilterChip from '../components/common/FilterChip';
-import IconButton from '../components/common/IconButton';
 import SearchBar from '../components/common/SearchBar';
 import EmptyState from '../components/states/EmptyState';
 import type { AddBookmarkInitialData, BookmarkContentType } from '../types/bookmark';
@@ -79,8 +78,8 @@ const CONTENT_TYPES = [
 ] as const;
 
 const ADVANCED_FILTERS = [
-    { label: 'Source', value: 'SOURCE' },
-    { label: 'Status', value: 'STATUS' },
+    { label: 'Nguồn', value: 'SOURCE' },
+    { label: 'Trạng thái', value: 'STATUS' },
     { label: 'Tag', value: 'TAG' },
 ] as const;
 
@@ -902,12 +901,6 @@ useEffect(() => {
                                     Giữ lại hay, xem lại sau.
                                 </Text>
                             </View>
-
-                            <IconButton
-                                name="bookmark"
-                                accessibilityLabel="Bookmarks"
-                                onPress={() => { }}
-                            />
                         </View>
 
                         {/* Bookmark Statistics */}
@@ -1067,7 +1060,7 @@ useEffect(() => {
                                             })
                                         ) : (
                                             <Text style={styles.dropdownEmptyText}>
-                                                Chưa có thẻ.
+                                                Chưa có tag.
                                             </Text>
                                         )}
                                     </ScrollView>
@@ -1124,6 +1117,7 @@ useEffect(() => {
                                             onPressStatus={
                                                 handlePressStatus
                                             }
+                                            onOpenSource={handleOpenBookmarkSource}
                                         />
                                     )
                                 )

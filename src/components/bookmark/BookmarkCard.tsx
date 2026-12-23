@@ -6,6 +6,7 @@ import {
     Text,
     Image,
     Pressable,
+    Alert,
     StyleSheet,
 } from 'react-native';
 
@@ -14,6 +15,8 @@ import type { BookmarkRecord } from '../../types/bookmark';
 
 import TagChip from '../common/TagChip';
 import StatusBadge from '../common/StatusBadge';
+import { openContent } from '../../linking/openContent';
+import { openBookmarkFile } from '../../services/bookmarkContent';
 
 import {
     colors,
@@ -28,6 +31,7 @@ type BookmarkCardProps = {
     bookmark: BookmarkCardData;
     onPressDetails: (id: string) => void;
     onPressStatus: (id: string) => void;
+    onOpenSource: (id: string) => Promise<void>;
 };
 
 const SOURCE_LABELS = {
@@ -103,6 +107,7 @@ export default function BookmarkCard({
     bookmark,
     onPressDetails,
     onPressStatus,
+    onOpenSource,
 }: BookmarkCardProps) {
     // Remember which thumbnail failed, so a new thumbnailUrl is tried again without an effect.
     const [failedThumbnailUrl, setFailedThumbnailUrl] = useState<string | null>(null);
@@ -122,9 +127,33 @@ export default function BookmarkCard({
     const showThumbnail =
         !!bookmark.thumbnailUrl && !imageFailed;
 
+    // Same rules as BookmarkDetailScreen: open in the matching app when possible
+    // (and report content_opened), show an error instead of failing silently.
+    const handleOpenLink = async () => {
+        try {
+            if (bookmark.file) await openBookmarkFile(bookmark.file);
+            else if (bookmark.source !== 'device') {
+                const openedIn = await openContent({ url: bookmark.url, source: bookmark.source });
+                if (openedIn === 'failed') throw new Error('Không thể mở liên kết trên thiết bị này.');
+            }
+
+            if (bookmark.status === 'UNREAD') {
+                await onOpenSource(bookmark.id);
+            }
+        } catch (error) {
+            Alert.alert(
+                'Không mở được nội dung',
+                error instanceof Error ? error.message : 'Đường dẫn hoặc file không còn truy cập được trên thiết bị.',
+            );
+        }
+    };
+
     return (
         <View style={styles.container}>
-            <View style={styles.mainContent}>
+            <Pressable 
+                style={styles.mainContent}
+                onPress={handleOpenLink}
+            >
                 {showThumbnail ? (
                     <Image
                         source={{ uri: bookmark.thumbnailUrl! }}
@@ -168,7 +197,7 @@ export default function BookmarkCard({
                         {formatDate(bookmark.createdAt)}
                     </Text>
                 </View>
-            </View>
+            </Pressable>
 
             <View style={styles.metadata}>
                 <View style={styles.tags}>
