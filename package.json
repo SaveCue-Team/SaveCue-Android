@@ -64,14 +64,14 @@
   },
   "private": true,
   "jest": {
-      "preset": "jest-expo",
-      "setupFilesAfterEnv": [
-          "<rootDir>/__tests__/helpers/firebaseMocks.ts",
-          "<rootDir>/__tests__/helpers/notificationMocks.ts"
-      ],
-      "testPathIgnorePatterns": [
-          "/node_modules/",
-          "/__tests__/helpers/"
-      ]
+    "preset": "jest-expo",
+    "setupFilesAfterEnv": [
+      "<rootDir>/__tests__/helpers/firebaseMocks.ts",
+      "<rootDir>/__tests__/helpers/notificationMocks.ts"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/__tests__/helpers/"
+    ]
   }
 }

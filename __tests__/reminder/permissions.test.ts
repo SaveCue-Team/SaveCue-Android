@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import { AndroidImportance } from 'expo-notifications';
+import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
 import { Platform } from 'react-native';
 import { trackNotificationPermission } from '../../src/analytics/reminderAnalytics';
 
@@ -66,6 +66,7 @@ describe('Notification Permissions', () => {
                 expect.objectContaining({
                     name: 'Bookmark Reminders',
                     importance: AndroidImportance.HIGH,
+                    lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
                 }),
             );
         } finally {

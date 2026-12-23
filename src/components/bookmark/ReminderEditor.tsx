@@ -18,8 +18,15 @@ type Props = {
 
 export default function ReminderEditor({ initialDate, initialTime, displayTitle, onSave, onRemove, onClose }: Props) {
     const insets = useSafeAreaInsets();
-    const [tempReminderDate, setTempReminderDate] = useState(initialDate);
-    const [tempReminderTime, setTempReminderTime] = useState(initialTime);
+    const [initialDraft] = useState(() => {
+        const defaultReminder = Date.now() + 60_000;
+        return {
+            date: initialDate || formatDate(defaultReminder),
+            time: initialTime || formatTime(defaultReminder),
+        };
+    });
+    const [tempReminderDate, setTempReminderDate] = useState(initialDraft.date);
+    const [tempReminderTime, setTempReminderTime] = useState(initialDraft.time);
     const [pickerMode, setPickerMode] = useState<'date' | 'time' | null>(null);
     const [keyboardVisible, setKeyboardVisible] = useState(false);
     const [confirmReminderClose, setConfirmReminderClose] = useState(false);
@@ -46,7 +53,7 @@ export default function ReminderEditor({ initialDate, initialTime, displayTitle,
             return;
         }
         setPickerMode(null);
-        if (tempReminderDate === initialDate && tempReminderTime === initialTime) {
+        if (tempReminderDate === initialDraft.date && tempReminderTime === initialDraft.time) {
             closeReminderModal();
         } else {
             setConfirmReminderClose(true);
@@ -210,7 +217,10 @@ export default function ReminderEditor({ initialDate, initialTime, displayTitle,
                                         placeholderTextColor={
                                             colors.textSecondary
                                         }
-                                        keyboardType="numeric"
+                                        keyboardType="default"
+                                        inputMode="text"
+                                        autoCorrect={false}
+                                        autoCapitalize="none"
                                         maxLength={5}
                                     />
 
