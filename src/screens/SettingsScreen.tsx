@@ -125,30 +125,14 @@ export default function SettingsScreen({
                 </Text>
             </View>
 
+            {/* Reminders are set per bookmark only (decisions.md C-03): no global schedule screen. */}
             <SettingsSection title="Thông báo & nhắc xem">
                 <SettingsRow
                     icon="bell"
-                    iconColor="#DC2626"
-                    title="Nhắc tự động"
-                    description="Cấu hình các lịch nhắc tự động"
-                    trailingText="Thiết lập"
-                    onPress={() => showNotAvailable('Nhắc tự động')}
-                />
-                <View style={styles.rowDivider} />
-                <SettingsRow
-                    icon="shield"
                     title="Quyền thông báo"
-                    description="Quản lý quyền gửi thông báo"
+                    description="Bật/tắt thông báo nhắc xem trong Cài đặt Android"
                     trailingText="Cài đặt"
                     onPress={openAndroidAppSettings}
-                />
-                <View style={styles.rowDivider} />
-                <SettingsRow
-                    icon="clock"
-                    title="Nhắc riêng theo lịch"
-                    description="Quản lý lịch nhắc của Bookmark"
-                    trailingText="Xem lịch"
-                    onPress={() => showNotAvailable('Nhắc riêng theo lịch')}
                 />
             </SettingsSection>
 

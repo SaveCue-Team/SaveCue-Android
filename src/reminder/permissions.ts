@@ -18,7 +18,7 @@ export async function setupNotificationChannel(): Promise<void> {
   await Notifications.setNotificationChannelAsync(
     REMINDER_CHANNEL_ID,
     {
-      name: 'Bookmark Reminders',
+      name: 'Nhắc xem lại',
       importance: AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
       sound: 'default',

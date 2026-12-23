@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 
 import {
+    buildReminderContent,
     cancelNotification,
     getReminderIdentifier,
     getScheduledNotifications,
@@ -84,10 +85,10 @@ describe('Notification Service', () => {
                 'savecue-reminder-bookmark-1',
 
             content: {
-                title: 'SaveCue Reminder',
+                title: 'Đến giờ xem lại',
 
                 body:
-                    'It is time to revisit your saved content.',
+                    'Bạn có một nội dung đã lưu cần xem lại.',
 
                 sound: 'default',
 
@@ -179,5 +180,64 @@ describe('Notification Service', () => {
             'savecue-reminder-bookmark-1',
             'savecue-reminder-bookmark-2',
         ]);
+    });
+});
+describe('buildReminderContent', () => {
+    const base = {
+        alias: null,
+        title: null,
+        url: 'https://www.youtube.com/watch?v=abc',
+        source: 'youtube' as const,
+        tags: [] as string[],
+    };
+
+    it('uses the alias first, then source and up to two tags', () => {
+        expect(
+            buildReminderContent({
+                ...base,
+                alias: '  Học React Native  ',
+                title: 'React Native Tutorial',
+                tags: ['học-tập', 'mobile', 'extra'],
+            }),
+        ).toEqual({
+            title: 'Học React Native',
+            body: 'Đến giờ xem lại · YouTube · #học-tập · #mobile',
+        });
+    });
+
+    it('falls back to the title, then the file name, then the host', () => {
+        expect(buildReminderContent({ ...base, title: 'Video' }).title).toBe('Video');
+
+        expect(
+            buildReminderContent({
+                ...base,
+                url: '',
+                source: 'device',
+                file: { uri: 'file:///x.pdf', name: 'bai-giang.pdf', mimeType: 'application/pdf', kind: 'DOCUMENT' },
+            }),
+        ).toEqual({ title: 'bai-giang.pdf', body: 'Đến giờ xem lại · Tệp trên máy' });
+
+        expect(buildReminderContent(base).title).toBe('youtube.com');
+
+        expect(buildReminderContent({ ...base, url: '' }).title).toBe('Nội dung đã lưu');
+    });
+
+    it('shortens long titles', () => {
+        const { title } = buildReminderContent({ ...base, title: 'a'.repeat(200) });
+
+        expect(Array.from(title)).toHaveLength(80);
+        expect(title.endsWith('…')).toBe(true);
+    });
+
+    it('passes the content to the scheduled notification', async () => {
+        const content = { title: 'Học React Native', body: 'Đến giờ xem lại · YouTube' };
+
+        await scheduleNotification('bookmark-1', Date.now() + 60_000, content);
+
+        expect(Notifications.scheduleNotificationAsync).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                content: expect.objectContaining(content),
+            }),
+        );
     });
 });

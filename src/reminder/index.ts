@@ -3,7 +3,7 @@ export {
 } from './permissions';
 
 export {
-    cancelNotification, getReminderIdentifier, getScheduledNotifications, scheduleNotification, setupNotificationHandler
+    buildReminderContent, cancelNotification, DEFAULT_REMINDER_CONTENT, getReminderIdentifier, getScheduledNotifications, scheduleNotification, setupNotificationHandler
 } from './notificationService';
 
 export {

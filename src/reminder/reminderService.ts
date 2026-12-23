@@ -6,8 +6,10 @@ import { reportError } from '../analytics/crashReporter';
 import { trackReminderSet } from '../analytics/reminderAnalytics';
 
 import {
+    buildReminderContent,
     cancelNotification,
     scheduleNotification,
+    type ReminderContent,
 } from './notificationService';
 import { requestNotificationPermission } from './permissions';
 
@@ -48,6 +50,7 @@ export interface ReminderServiceDeps {
   schedule?: (
     id: string,
     remindAt: number,
+    content?: ReminderContent,
   ) => Promise<string>;
 
   cancel?: (id: string) => Promise<void>;
@@ -105,12 +108,13 @@ export function createReminderService(
   async function restorePreviousReminder(
     id: string,
     previous: number | null,
+    content: ReminderContent,
   ): Promise<void> {
     try {
       await cancel(id);
 
       if (previous !== null && previous > now()) {
-        await schedule(id, previous);
+        await schedule(id, previous, content);
       }
     } catch {
       void reportError('reminder', 'operation_failed');
@@ -150,18 +154,19 @@ export function createReminderService(
       }
 
       const previous = bookmark.remindAt;
+      const content = buildReminderContent(bookmark);
 
       try {
         // Remove the old pending notification.
         await cancel(id);
 
         // Schedule the new notification.
-        await schedule(id, remindAt);
+        await schedule(id, remindAt, content);
 
         // Persist only after scheduling succeeds.
         await persistence.setReminder(id, remindAt);
       } catch (error) {
-        await restorePreviousReminder(id, previous);
+        await restorePreviousReminder(id, previous, content);
 
         void reportError(
           'reminder',
@@ -201,6 +206,7 @@ export function createReminderService(
         await restorePreviousReminder(
           id,
           bookmark.remindAt,
+          buildReminderContent(bookmark),
         );
 
         void reportError(
