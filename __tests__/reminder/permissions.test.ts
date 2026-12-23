@@ -64,7 +64,7 @@ describe('Notification Permissions', () => {
             ).toHaveBeenCalledWith(
                 REMINDER_CHANNEL_ID,
                 expect.objectContaining({
-                    name: 'Bookmark Reminders',
+                    name: 'Nhắc xem lại',
                     importance: AndroidImportance.HIGH,
                 }),
             );

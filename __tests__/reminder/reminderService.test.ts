@@ -24,6 +24,9 @@ const NOW = 1_800_000_000_000;
 const OLD_TIME = NOW + 60_000;
 const NEW_TIME = NOW + 120_000;
 
+// Notification text built from the fixture bookmark below (title, source web, no tags).
+const CONTENT = { title: 'Example bookmark', body: 'Đến giờ xem lại · Web' };
+
 /**
  * Create an isolated test environment.
  */
@@ -120,7 +123,7 @@ describe('Reminder Service', () => {
             .toHaveBeenCalledWith(ID);
 
         expect(f.schedule)
-            .toHaveBeenCalledWith(ID, NEW_TIME);
+            .toHaveBeenCalledWith(ID, NEW_TIME, CONTENT);
 
         expect(f.persistence.setReminder)
             .toHaveBeenCalledWith(ID, NEW_TIME);
@@ -236,7 +239,7 @@ describe('Reminder Service', () => {
             .toHaveBeenCalledTimes(1);
 
         expect(f.schedule)
-            .toHaveBeenCalledWith(ID, NEW_TIME);
+            .toHaveBeenCalledWith(ID, NEW_TIME, CONTENT);
 
         expect(
             f.cancel.mock.invocationCallOrder[0],
@@ -269,6 +272,7 @@ describe('Reminder Service', () => {
                 1,
                 ID,
                 NEW_TIME,
+                CONTENT,
             );
 
         expect(f.schedule)
@@ -276,6 +280,7 @@ describe('Reminder Service', () => {
                 2,
                 ID,
                 OLD_TIME,
+                CONTENT,
             );
 
         expect(f.persistence.setReminder)
@@ -315,6 +320,7 @@ describe('Reminder Service', () => {
                 1,
                 ID,
                 NEW_TIME,
+                CONTENT,
             );
 
         expect(f.schedule)
@@ -322,6 +328,7 @@ describe('Reminder Service', () => {
                 2,
                 ID,
                 OLD_TIME,
+                CONTENT,
             );
 
         await expect(
@@ -370,7 +377,7 @@ describe('Reminder Service', () => {
             .toHaveBeenCalledTimes(2);
 
         expect(f.schedule)
-            .toHaveBeenCalledWith(ID, OLD_TIME);
+            .toHaveBeenCalledWith(ID, OLD_TIME, CONTENT);
 
         expect(f.persistence.setReminder)
             .not.toHaveBeenCalled();
