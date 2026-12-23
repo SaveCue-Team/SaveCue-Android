@@ -72,8 +72,8 @@ const CONTENT_TYPES = [
 ] as const;
 
 const ADVANCED_FILTERS = [
-    { label: 'Source', value: 'SOURCE' },
-    { label: 'Status', value: 'STATUS' },
+    { label: 'Nguồn', value: 'SOURCE' },
+    { label: 'Trạng thái', value: 'STATUS' },
     { label: 'Tag', value: 'TAG' },
 ] as const;
 
@@ -780,12 +780,6 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
                                     Giữ lại hay, xem lại sau.
                                 </Text>
                             </View>
-
-                            <IconButton
-                                name="bookmark"
-                                accessibilityLabel="Bookmarks"
-                                onPress={() => { }}
-                            />
                         </View>
 
                         {/* Bookmark Statistics */}
@@ -945,7 +939,7 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
                                             })
                                         ) : (
                                             <Text style={styles.dropdownEmptyText}>
-                                                Chưa có thẻ.
+                                                Chưa có tag.
                                             </Text>
                                         )}
                                     </ScrollView>
@@ -1002,6 +996,7 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
                                             onPressStatus={
                                                 handlePressStatus
                                             }
+                                            onOpenSource={handleOpenBookmarkSource}
                                         />
                                     )
                                 )
