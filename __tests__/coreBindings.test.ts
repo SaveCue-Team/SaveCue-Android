@@ -99,3 +99,50 @@ test('only due reminders become notifications, and they can be marked read', asy
   await library.load();
   expect(library.getSnapshot().notifications.data[0].isRead).toBe(true);
 });
+
+test('notification read flags survive a restart when a read store is given', async () => {
+  const { repo } = await setup();
+  let saved: string[] = [];
+  const readStore = { load: async () => saved, save: async (ids: string[]) => { saved = ids; } };
+  const open = async () => {
+    const library = new LibraryStore(createCoreBindings(createBookmarksStore({ repo }), undefined, readStore), 'api-first');
+    await library.load();
+    return library;
+  };
+
+  const library = await open();
+  await library.createBookmark(draft({ remindAt: Date.now() - 60_000 }));
+  await library.createBookmark(draft({ url: 'https://example.com/b', remindAt: Date.now() - 30_000 }));
+  await repo.whenIdle();
+  await library.load();
+  const [first, second] = library.getSnapshot().notifications.data;
+  expect([first.isRead, second.isRead]).toEqual([false, false]);
+  await library.markRead(first.id);
+
+  const reopened = await open();
+  const after = reopened.getSnapshot().notifications.data;
+  expect(after.find(item => item.id === first.id)?.isRead).toBe(true);
+  expect(after.find(item => item.id === second.id)?.isRead).toBe(false);
+});
+
+test('a failing read store does not break notifications', async () => {
+  const { repo } = await setup();
+  const readStore = { load: async () => { throw new Error('disk'); }, save: async () => { throw new Error('disk'); } };
+  const library = new LibraryStore(createCoreBindings(createBookmarksStore({ repo }), undefined, readStore), 'api-first');
+  await library.load();
+  await library.createBookmark(draft({ remindAt: Date.now() - 60_000 }));
+  await repo.whenIdle();
+  await library.load();
+  const [notification] = library.getSnapshot().notifications.data;
+  await expect(library.markRead(notification.id)).resolves.toMatchObject({ isRead: true });
+});
+
+test('deleting during a background reload waits for it instead of failing as busy', async () => {
+  const { repo, library } = await setup();
+  const { id } = await library.createBookmark(draft());
+  await repo.whenIdle();
+  const reload = library.load(); // e.g. metadata arrived and the list is refreshing
+  await library.removeBookmark(id);
+  await reload;
+  expect(await repo.list()).toEqual([]);
+});

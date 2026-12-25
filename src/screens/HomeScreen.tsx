@@ -551,11 +551,8 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
     const handlePressNotification = async (
         notification: AppNotification
     ) => {
-        try {
-            await library.actions.markRead(notification.id);
-        } catch {
-            return;
-        }
+        // Marking as read is secondary: never let it block opening the content.
+        await library.actions.markRead(notification.id).catch(() => undefined);
 
         closeDropdown();
 
@@ -588,6 +585,11 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
             if (bookmarkExists) {
                 setSelectedBookmarkId(
                     notification.bookmarkId
+                );
+            } else {
+                Alert.alert(
+                    'Không tìm thấy nội dung',
+                    'Bookmark của thông báo này đã bị xóa.',
                 );
             }
         }
@@ -623,8 +625,11 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
         try {
             await library.actions.removeBookmark(id);
             setSelectedBookmarkId(null);
-        } catch {
-            return;
+        } catch (error) {
+            Alert.alert(
+                'Không xóa được bookmark',
+                error instanceof Error ? error.message : 'Vui lòng thử lại.',
+            );
         }
     };
 
@@ -1311,6 +1316,8 @@ const styles = StyleSheet.create({
     content: {
         flexGrow: 1,
         padding: spacing.lg,
+        // Room for the floating Add button (58 + its bottom offset) so it never covers the last card.
+        paddingBottom: 58 + spacing.lg * 2,
         gap: spacing.md,
     },
 
