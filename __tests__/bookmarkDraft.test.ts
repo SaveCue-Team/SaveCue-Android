@@ -30,7 +30,6 @@ test('a result for another URL is ignored', () => {
 
 test('links are saved without a title; no guessed title is stored while metadata is pending', () => {
   const draft = createBookmarkDraft({ url: URL_A });
-  expect(buildBookmark(draft, { metadataPending: true }).title).toBeNull();
   expect(buildBookmark(draft).title).toBeNull();
   expect(buildBookmark(createBookmarkDraft({ url: 'https://youtu.be/abc123' })).url).toBe('https://youtu.be/abc123');
   expect(buildBookmark(createBookmarkDraft({ url: 'https://www.youtube.com/watch?v=1' })).title).toBeNull();
@@ -48,7 +47,7 @@ const draftFor = (url: string, title: string) => ({ ...createBookmarkDraft({ url
 
 test('a placeholder title from the URL is not stored, so metadata can fill the real title', () => {
   expect(buildBookmark(draftFor('https://www.facebook.com/share/v/1Bwxg9HByr/', '')).title).toBeNull();
-  expect(buildBookmark(draftFor('https://www.facebook.com/share/v/1Bwxg9HByr/', '1Bwxg9HByr')).title).toBeNull();
+  expect(buildBookmark(draftFor('https://www.facebook.com/share/v/1Bwxg9HByr/', 'Bookmark Facebook 3')).title).toBeNull();
 });
 
 test('a title typed by the user or fetched from the page is stored', () => {

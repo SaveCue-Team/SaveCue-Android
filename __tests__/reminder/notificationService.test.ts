@@ -216,7 +216,7 @@ describe('buildReminderContent', () => {
         });
     });
 
-    it('falls back to the title, then the file name, then the host', () => {
+    it('falls back to the title, then the file name, then "Bookmark <source>"', () => {
         expect(buildReminderContent({ ...base, title: 'Video' }).title).toBe('Video');
 
         expect(
@@ -228,7 +228,8 @@ describe('buildReminderContent', () => {
             }),
         ).toEqual({ title: 'bai-giang.pdf', body: 'Đến giờ xem lại · Tệp trên máy' });
 
-        expect(buildReminderContent(base).title).toBe('youtube.com');
+        expect(buildReminderContent(base).title).toBe('Bookmark YouTube');
+        expect(buildReminderContent({ ...base, url: 'https://www.facebook.com/share/v/a', source: 'facebook' }).title).toBe('Bookmark Facebook');
 
         expect(buildReminderContent({ ...base, url: '' }).title).toBe('Nội dung đã lưu');
     });

@@ -3,7 +3,7 @@ import type { Bookmark as CoreBookmark } from '../domain/types';
 import type { ReminderService } from '../reminder/reminderService';
 import type { createBookmarksStore } from '../store/bookmarksStore';
 import { createPersonalNotification } from '../types/notification';
-import { getUrlFallbackTitle } from '../utils/bookmarkTitle';
+import { getPlaceholderTitle } from '../utils/bookmarkTitle';
 import { getNewTagError } from '../utils/tags';
 import type { ApiBindings, Bookmark, BookmarkChanges } from './contracts';
 import { DataError } from './errors';
@@ -89,6 +89,12 @@ export function createCoreBindings(
         return item;
     };
 
+    /** One bookmark as the UI shows it; its placeholder number depends on the other bookmarks of its source. */
+    const findUi = async (id: string) => {
+        const item = await find(id);
+        return toUiBookmarks(store.getState().items).find(candidate => candidate.id === item.id) ?? toUiBookmarks([item])[0];
+    };
+
     const listTags = async () => (await read()).tags;
 
     const listNotifications = async () => {
@@ -106,7 +112,7 @@ export function createCoreBindings(
 
     return {
         bookmarks: {
-            list: async () => (await read()).items.map(toUiBookmark),
+            list: async () => toUiBookmarks((await read()).items),
 
             async create(bookmark: Bookmark) {
                 const { id } = await store.getState().add({
@@ -127,7 +133,7 @@ export function createCoreBindings(
                     await store.getState().remove(id).catch(() => undefined);
                     throw error;
                 }
-                return toUiBookmark(await find(id));
+                return findUi(id);
             },
 
             async update(id: string, changes: BookmarkChanges) {
@@ -141,8 +147,13 @@ export function createCoreBindings(
                 if (status !== undefined && status !== current.status) await store.getState().updateStatus(id, status);
                 if (reminderChanged) {
                     await setReminder(id, remindAt);
+                } else if (reminders && current.remindAt !== null && current.remindAt > Date.now()
+                    && (alias !== undefined || tags !== undefined)) {
+                    // The scheduled notification copies the alias and tags (I-05): reschedule it so it shows the new ones
+                    // (backlog N1). The edit itself is already saved, so a failure here must not fail it.
+                    await reminders.setBookmarkReminder(id, current.remindAt).catch(() => undefined);
                 }
-                return toUiBookmark(await find(id));
+                return findUi(id);
             },
 
             remove: id => store.getState().remove(id),
@@ -190,12 +201,26 @@ export function createCoreBindings(
     };
 }
 
-function toUiBookmark(item: CoreBookmark): Bookmark {
+/**
+ * Bookmarks as the UI shows them. A link with no title yet (metadata pending or failed) is named
+ * "Bookmark <source> <n>", n = its position among all bookmarks of that source by save time (backlog N2).
+ */
+function toUiBookmarks(items: CoreBookmark[]): Bookmark[] {
+    const positions = new Map<string, number>();
+    const counts = new Map<string, number>();
+    for (const item of [...items].sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))) {
+        const count = (counts.get(item.source) ?? 0) + 1;
+        counts.set(item.source, count);
+        positions.set(item.id, count);
+    }
+    return items.map(item => toUiBookmark(item, positions.get(item.id) ?? 1));
+}
+
+function toUiBookmark(item: CoreBookmark, position: number): Bookmark {
     return {
         id: item.id,
         url: item.url,
-        // No title yet (metadata pending or failed): show the URL-based placeholder instead of the raw URL.
-        title: item.title ?? (item.file ? null : getUrlFallbackTitle(item.url)),
+        title: item.title ?? (item.file ? null : getPlaceholderTitle(item.source, position)),
         alias: item.alias,
         thumbnailUrl: item.thumbnailUrl,
         source: item.source,

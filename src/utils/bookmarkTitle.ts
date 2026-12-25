@@ -1,18 +1,25 @@
-import { normalizeUrl } from './normalizeUrl';
+import type { Source } from '../domain/types';
 
-export function getUrlFallbackTitle(input: string): string | null {
-    try {
-        const pathname = new URL(normalizeUrl(input)).pathname;
-        const segment = pathname.split('/').filter(Boolean).at(-1);
-        if (!segment) return null;
-        const decoded = decodeURIComponent(segment).normalize('NFC');
-        const title = decoded.replace(/\.(?:html?|php|aspx?)$/i, '')
-            .replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
-        if (!title || !/\p{L}/u.test(title) || /[%\u0000-\u001f\u007f]/u.test(title)
-            || /^(?:index|default|watch|view|article|post|wiki)$/i.test(title)
-            || /^[a-f\d]{16,}$/i.test(title)) return null;
-        return title;
-    } catch {
-        return null;
-    }
+const SOURCE_LABELS: Record<Source, string> = {
+    youtube: 'YouTube',
+    tiktok: 'TikTok',
+    facebook: 'Facebook',
+    web: 'Web',
+    device: 'Thiết bị',
+};
+
+const PLACEHOLDER = /^Bookmark (?:YouTube|TikTok|Facebook|Web|Thiết bị) \d+$/;
+
+/**
+ * Name shown for a link that has no real title (metadata pending or unavailable):
+ * "Bookmark <source> <n>", n = its position among bookmarks of that source by save time (backlog N2).
+ * Computed when the list is shown and never stored as the title (backlog A9, P-31), so a title
+ * fetched later still fills in. The number can shift when an earlier bookmark of that source is deleted.
+ */
+export function getPlaceholderTitle(source: Source, position: number): string {
+    return `Bookmark ${SOURCE_LABELS[source] ?? 'Web'} ${position}`;
+}
+
+export function isPlaceholderTitle(title: string): boolean {
+    return PLACEHOLDER.test(title.trim());
 }

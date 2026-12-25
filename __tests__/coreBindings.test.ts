@@ -152,8 +152,69 @@ test('deleting during a background reload waits for it instead of failing as bus
 test('a bookmark saved without a title shows the URL placeholder, then the fetched title', async () => {
   const { repo, library } = await setup();
   const created = await library.createBookmark(draft({ url: 'https://example.com/my-post', title: null }));
-  expect(created.title).toBe('my post');
+  expect(created.title).toBe('Bookmark Web 1');
   await repo.whenIdle();
   await library.load();
   expect(library.getSnapshot().bookmarks.data[0].title).toBe('From server');
+});
+
+test('changing the alias or tags reschedules a pending reminder so the notification shows them (N1)', async () => {
+  const db = createTestDb();
+  await runMigrations(db);
+  const repo = new SqliteBookmarkRepository({
+    db: () => db,
+    newId: () => 'id-1',
+    files: { save: async () => 'file:///app/copy', remove: async () => undefined },
+    fetchMetadata: async (url) => ({ url, title: 'From server', thumbnailUrl: null, source: 'web' }),
+  });
+  const store = createBookmarksStore({ repo });
+  const reminders = {
+    setBookmarkReminder: jest.fn(async (id: string, at: number) => { await store.getState().setReminder(id, at); }),
+    cancelBookmarkReminder: jest.fn(async (id: string) => { await store.getState().setReminder(id, null); }),
+  };
+  const library = new LibraryStore(createCoreBindings(store, reminders), 'api-first');
+  await library.load();
+  const at = Date.now() + 60 * 60_000;
+  const { id } = await library.createBookmark(draft({ remindAt: at }));
+  await repo.whenIdle();
+  reminders.setBookmarkReminder.mockClear();
+
+  await library.update(id, { alias: 'Xeelee 8' });
+  expect(reminders.setBookmarkReminder).toHaveBeenCalledWith(id, at);
+
+  reminders.setBookmarkReminder.mockClear();
+  await library.update(id, { status: 'IN_PROGRESS' });
+  expect(reminders.setBookmarkReminder).not.toHaveBeenCalled();
+
+  // A failed reschedule does not fail the edit that was already saved.
+  reminders.setBookmarkReminder.mockRejectedValueOnce(new Error('denied'));
+  await expect(library.update(id, { tags: ['xeelee'] })).resolves.toBeDefined();
+  expect((await repo.get(id))?.tags).toEqual(['xeelee']);
+});
+
+test('links without a title are numbered per source in save order (N2)', async () => {
+  const db = createTestDb();
+  await runMigrations(db);
+  let seq = 0;
+  const repo = new SqliteBookmarkRepository({
+    db: () => db,
+    newId: () => `id-${++seq}`,
+    files: { save: async () => 'file:///app/copy', remove: async () => undefined },
+    fetchMetadata: async () => { throw new Error('login wall'); },
+  });
+  const library = new LibraryStore(createCoreBindings(createBookmarksStore({ repo })), 'api-first');
+  await library.load();
+  const save = (url: string, source: UiBookmark['source'], title: string | null = null) =>
+    library.createBookmark(draft({ url, source, title }));
+
+  expect((await save('https://www.facebook.com/share/v/a', 'facebook')).title).toBe('Bookmark Facebook 1');
+  await save('https://www.youtube.com/watch?v=x', 'youtube', 'A real title');
+  expect((await save('https://www.facebook.com/share/v/b', 'facebook')).title).toBe('Bookmark Facebook 2');
+  expect((await save('https://www.youtube.com/watch?v=y', 'youtube')).title).toBe('Bookmark YouTube 2');
+  await repo.whenIdle();
+  await library.load();
+  const titles = library.getSnapshot().bookmarks.data.map(b => b.title);
+  expect(titles).toEqual(expect.arrayContaining(['Bookmark Facebook 1', 'Bookmark Facebook 2', 'A real title', 'Bookmark YouTube 2']));
+  // Nothing is stored: the title column stays empty so a later metadata fetch can fill it.
+  expect((await repo.list()).filter(b => b.title === null)).toHaveLength(3);
 });

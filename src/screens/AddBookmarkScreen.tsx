@@ -36,8 +36,7 @@ import { libraryStore } from '../data/libraryStore';
 import { DataError } from '../data/errors';
 import { trackSaveFailure, type SaveEntry } from '../analytics';
 import { InvalidUrlError } from '../domain/errors';
-import { applyBookmarkMetadata, applyFallbackTitle, buildBookmark, changeDraftFile, changeDraftForUrl, changeDraftUrl, createBookmarkDraft, isValidBookmarkUrl, type BookmarkDraft } from '../utils/bookmarkDraft';
-import { getUrlFallbackTitle } from '../utils/bookmarkTitle';
+import { applyBookmarkMetadata, buildBookmark, changeDraftFile, changeDraftForUrl, changeDraftUrl, createBookmarkDraft, isValidBookmarkUrl, type BookmarkDraft } from '../utils/bookmarkDraft';
 import { normalizeUrl } from '../utils/normalizeUrl';
 import { formatDate, formatTime, parseReminder } from '../utils/reminder';
 import { getNewTagError } from '../utils/tags';
@@ -92,6 +91,15 @@ function AddBookmarkForm({ initialData = null, availableTags, onAddTag, onClose,
     const [thumbnailError, setThumbnailError] = useState('');
     const [editingMetadata, setEditingMetadata] = useState(false);
     const [tagEditorVisible, setTagEditorVisible] = useState(false);
+    const [tagSectionY, setTagSectionY] = useState(0);
+    // Opening "+ Thêm thẻ" brings the tag section into view above the keyboard (backlog N5).
+    useEffect(() => {
+        if (!tagEditorVisible) return;
+        const reveal = () => contentScroll.current?.scrollTo({ y: Math.max(0, tagSectionY - spacing.md), animated: true });
+        reveal();
+        const subscription = Keyboard.addListener('keyboardDidShow', reveal);
+        return () => subscription.remove();
+    }, [tagEditorVisible, tagSectionY]);
     const [newTagName, setNewTagName] = useState('');
     const [tagError, setTagError] = useState('');
     const [reminderVisible, setReminderVisible] = useState(false);
@@ -167,7 +175,7 @@ function AddBookmarkForm({ initialData = null, availableTags, onAddTag, onClose,
                 setMetadataError(result.isUsingMock
                     ? result.fallbackError?.message ?? 'Chế độ Mock: không gửi yêu cầu lấy metadata tới website.'
                     : 'Metadata API trả về thành công nhưng thiếu tiêu đề.');
-                changeDrafts(current => applyFallbackTitle(result.isUsingMock ? current : applyBookmarkMetadata(current, metadata)));
+                changeDrafts(current => result.isUsingMock ? current : applyBookmarkMetadata(current, metadata));
                 setEditingMetadata(true);
             } else {
                 changeDrafts(current => applyBookmarkMetadata(current, metadata));
@@ -178,7 +186,6 @@ function AddBookmarkForm({ initialData = null, availableTags, onAddTag, onClose,
             if (request !== operation.current || (caught instanceof DataError && caught.kind === 'cancelled')) return;
             setMetadataError(caught instanceof Error ? caught.message : 'Không thể lấy thông tin liên kết.');
             setMetadataStatus('failure');
-            changeDrafts(applyFallbackTitle);
             setEditingMetadata(true);
         } finally {
             if (request === operation.current) setBusy(null);
@@ -287,7 +294,7 @@ function AddBookmarkForm({ initialData = null, availableTags, onAddTag, onClose,
                 showError('Hãy bấm “Dùng ảnh này” hoặc đóng phần URL ảnh trước khi lưu.');
                 return;
             }
-            const bookmark = buildBookmark(draft, { metadataPending });
+            const bookmark = buildBookmark(draft);
             saving.current = true;
             setIsSaving(true);
             if (metadataPending) {
@@ -322,9 +329,7 @@ function AddBookmarkForm({ initialData = null, availableTags, onAddTag, onClose,
     const isLoadingMetadata = metadataStatus === 'loading';
     const metadataNotice = metadataStatus !== 'failure' ? ''
         : !draft.title.trim() ? 'Bạn vẫn có thể lưu ngay, SaveCue sẽ tự lấy lại tiêu đề sau.'
-            : !draft.keepTitle && draft.title === getUrlFallbackTitle(draft.url)
-                ? 'Tên dự phòng từ đường dẫn, không phải tiêu đề lấy từ website. Bạn có thể Sửa thông tin.'
-                : 'Bạn vẫn có thể lưu với tiêu đề đã nhập hoặc chọn Sửa thông tin.';
+            : 'Bạn vẫn có thể lưu với tiêu đề đã nhập hoặc chọn Sửa thông tin.';
     const hasPreview = Boolean(draft.file || draft.url || draft.title);
 
     return (
@@ -644,7 +649,10 @@ function AddBookmarkForm({ initialData = null, availableTags, onAddTag, onClose,
                                     placeholder="Đặt tên gợi nhớ cho bookmark"
                                 />
                             </View>
-                            <View style={styles.section}>
+                            <View
+                                style={styles.section}
+                                onLayout={event => setTagSectionY(event.nativeEvent.layout.y)}
+                            >
                                 <Text style={styles.label}>
                                     Thẻ · Không bắt buộc
                                 </Text>
@@ -670,6 +678,7 @@ function AddBookmarkForm({ initialData = null, availableTags, onAddTag, onClose,
                                         <TextInput
                                             label="Tên thẻ mới"
                                             accessibilityLabel="Tên thẻ mới"
+                                            autoFocus
                                             value={newTagName}
                                             editable={!isCreatingTag}
                                             onChangeText={value => {

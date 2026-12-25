@@ -15,7 +15,6 @@ import type { AppNotification } from '../types/notification';
 import {
     colors,
     spacing,
-    radius,
     typography,
 } from '../theme';
 
@@ -88,14 +87,6 @@ export default function NotificationScreen({
                     <Text style={styles.subtitle}>
                         Đừng bỏ lỡ nội dung đã lưu.
                     </Text>
-                </View>
-
-                <View style={styles.headerIcon}>
-                    <Feather
-                        name="bell"
-                        size={22}
-                        color={colors.primary}
-                    />
                 </View>
             </View>
 
@@ -193,15 +184,6 @@ const styles = StyleSheet.create({
     subtitle: {
         ...typography.caption,
         color: colors.textSecondary,
-    },
-
-    headerIcon: {
-        width: 44,
-        height: 44,
-        borderRadius: radius.sm,
-        backgroundColor: colors.primarySelected,
-        alignItems: 'center',
-        justifyContent: 'center',
     },
 
     summary: {
