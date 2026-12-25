@@ -92,6 +92,15 @@ function AddBookmarkForm({ initialData = null, availableTags, onAddTag, onClose,
     const [thumbnailError, setThumbnailError] = useState('');
     const [editingMetadata, setEditingMetadata] = useState(false);
     const [tagEditorVisible, setTagEditorVisible] = useState(false);
+    const [tagSectionY, setTagSectionY] = useState(0);
+    // Opening "+ Thêm thẻ" brings the tag section into view above the keyboard (backlog N5).
+    useEffect(() => {
+        if (!tagEditorVisible) return;
+        const reveal = () => contentScroll.current?.scrollTo({ y: Math.max(0, tagSectionY - spacing.md), animated: true });
+        reveal();
+        const subscription = Keyboard.addListener('keyboardDidShow', reveal);
+        return () => subscription.remove();
+    }, [tagEditorVisible, tagSectionY]);
     const [newTagName, setNewTagName] = useState('');
     const [tagError, setTagError] = useState('');
     const [reminderVisible, setReminderVisible] = useState(false);
@@ -644,7 +653,10 @@ function AddBookmarkForm({ initialData = null, availableTags, onAddTag, onClose,
                                     placeholder="Đặt tên gợi nhớ cho bookmark"
                                 />
                             </View>
-                            <View style={styles.section}>
+                            <View
+                                style={styles.section}
+                                onLayout={event => setTagSectionY(event.nativeEvent.layout.y)}
+                            >
                                 <Text style={styles.label}>
                                     Thẻ · Không bắt buộc
                                 </Text>
@@ -670,6 +682,7 @@ function AddBookmarkForm({ initialData = null, availableTags, onAddTag, onClose,
                                         <TextInput
                                             label="Tên thẻ mới"
                                             accessibilityLabel="Tên thẻ mới"
+                                            autoFocus
                                             value={newTagName}
                                             editable={!isCreatingTag}
                                             onChangeText={value => {
