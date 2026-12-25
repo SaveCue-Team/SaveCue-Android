@@ -96,7 +96,7 @@ export function getBookmarkDraftError(draft: BookmarkDraft): string | null {
 
 /**
  * A link may be saved without a title: the repository looks it up in the background (T-09).
- * `metadataPending`: a lookup is still running, so do not store a title guessed from the URL;
+ * A title that is only the URL placeholder is never stored, pending or not (backlog A9):
  * the repository keeps any title it is given and would never replace the guess.
  */
 export function buildBookmark(draft: BookmarkDraft, { metadataPending = false } = {}): NewBookmarkData {
@@ -104,11 +104,15 @@ export function buildBookmark(draft: BookmarkDraft, { metadataPending = false } 
     const error = getBookmarkDraftError(draft);
     if (error) throw new Error(error);
     const source = draft.file ? 'device' : draft.source!;
+    const title = draft.title.trim();
+    // A title that is only the URL's last segment is a placeholder, not a real title: store none,
+    // so the metadata fetched after saving can fill in the page title (backlog A9). The UI still shows the placeholder.
+    const isPlaceholderTitle = !draft.file && title === getUrlFallbackTitle(draft.url);
     return {
         id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
         url: draft.file ? '' : normalizeUrl(draft.url),
         file: draft.file ?? undefined,
-        title: draft.title.trim() || null,
+        title: isPlaceholderTitle ? null : title || null,
         alias: draft.alias.trim() || null,
         thumbnailUrl: draft.thumbnailUrl.trim()
             ? (draft.thumbnailKind === 'local' ? draft.thumbnailUrl : normalizeUrl(draft.thumbnailUrl))

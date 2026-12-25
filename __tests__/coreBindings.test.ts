@@ -148,3 +148,12 @@ test('deleting during a background reload waits for it instead of failing as bus
   await reload;
   expect(await repo.list()).toEqual([]);
 });
+
+test('a bookmark saved without a title shows the URL placeholder, then the fetched title', async () => {
+  const { repo, library } = await setup();
+  const created = await library.createBookmark(draft({ url: 'https://example.com/my-post', title: null }));
+  expect(created.title).toBe('my post');
+  await repo.whenIdle();
+  await library.load();
+  expect(library.getSnapshot().bookmarks.data[0].title).toBe('From server');
+});

@@ -31,7 +31,7 @@ test('a result for another URL is ignored', () => {
 test('links are saved without a title; no guessed title is stored while metadata is pending', () => {
   const draft = createBookmarkDraft({ url: URL_A });
   expect(buildBookmark(draft, { metadataPending: true }).title).toBeNull();
-  expect(buildBookmark(draft).title).toBe('my article');
+  expect(buildBookmark(draft).title).toBeNull();
   expect(buildBookmark(createBookmarkDraft({ url: 'https://youtu.be/abc123' })).url).toBe('https://youtu.be/abc123');
   expect(buildBookmark(createBookmarkDraft({ url: 'https://www.youtube.com/watch?v=1' })).title).toBeNull();
   expect(() => buildBookmark(createBookmarkDraft({ url: 'nope' }))).toThrow();
@@ -42,4 +42,15 @@ test('only web, app-storage and inline images are displayable', () => {
     expect(isDisplayableImageUri(uri)).toBe(true);
   }
   for (const uri of [null, '', 'not a url', 'javascript:1']) expect(isDisplayableImageUri(uri)).toBe(false);
+});
+
+const draftFor = (url: string, title: string) => ({ ...createBookmarkDraft({ url }), title });
+
+test('a placeholder title from the URL is not stored, so metadata can fill the real title', () => {
+  expect(buildBookmark(draftFor('https://www.facebook.com/share/v/1Bwxg9HByr/', '')).title).toBeNull();
+  expect(buildBookmark(draftFor('https://www.facebook.com/share/v/1Bwxg9HByr/', '1Bwxg9HByr')).title).toBeNull();
+});
+
+test('a title typed by the user or fetched from the page is stored', () => {
+  expect(buildBookmark(draftFor('https://www.facebook.com/share/v/1Bwxg9HByr/', 'Bài về ZZZ')).title).toBe('Bài về ZZZ');
 });

@@ -1,4 +1,4 @@
-/** Given to bookmarks whose only tag was deleted, so they stay findable by tag. (docs/proposals.md P-31) */
+/** Given to bookmarks whose only tag was deleted, so they stay findable by tag. (docs/proposals.md P-32) */
 export const UNKNOWN_TAG = 'unknown';
 
 /** What a bookmark gets when its only tag is deleted; null = nothing (deleting UNKNOWN_TAG itself must not bring it back). */

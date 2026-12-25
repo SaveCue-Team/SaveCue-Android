@@ -3,6 +3,7 @@ import type { Bookmark as CoreBookmark } from '../domain/types';
 import type { ReminderService } from '../reminder/reminderService';
 import type { createBookmarksStore } from '../store/bookmarksStore';
 import { createPersonalNotification } from '../types/notification';
+import { getUrlFallbackTitle } from '../utils/bookmarkTitle';
 import { getNewTagError } from '../utils/tags';
 import type { ApiBindings, Bookmark, BookmarkChanges } from './contracts';
 import { DataError } from './errors';
@@ -193,7 +194,8 @@ function toUiBookmark(item: CoreBookmark): Bookmark {
     return {
         id: item.id,
         url: item.url,
-        title: item.title,
+        // No title yet (metadata pending or failed): show the URL-based placeholder instead of the raw URL.
+        title: item.title ?? (item.file ? null : getUrlFallbackTitle(item.url)),
         alias: item.alias,
         thumbnailUrl: item.thumbnailUrl,
         source: item.source,

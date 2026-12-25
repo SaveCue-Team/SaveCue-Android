@@ -107,7 +107,7 @@ test('changing the URL cancels the lookup and a late result is ignored', async (
   await settle(() => lookups[0].resolve(found('Wrong page')));
   expect(screen.text()).not.toContain('Wrong page');
   await screen.press('Lưu Bookmark');
-  expect(screen.onSave.mock.calls[0][0]).toMatchObject({ url: 'https://example.com/other-page', title: 'other page' });
+  expect(screen.onSave.mock.calls[0][0]).toMatchObject({ url: 'https://example.com/other-page', title: null }); // URL placeholder is not stored (A9)
 });
 
 test('leaving the screen aborts the lookup', async () => {
