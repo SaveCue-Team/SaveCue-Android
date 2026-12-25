@@ -4,19 +4,20 @@ import { useState } from 'react';
 import {
     View,
     Text,
-    Image,
     Pressable,
     Alert,
     StyleSheet,
 } from 'react-native';
 
 import { Feather } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import type { BookmarkRecord } from '../../types/bookmark';
 
 import TagChip from '../common/TagChip';
 import StatusBadge from '../common/StatusBadge';
 import { openContent } from '../../linking/openContent';
 import { openBookmarkFile } from '../../services/bookmarkContent';
+import { isDisplayableImageUri } from '../../utils/imageUri';
 
 import {
     colors,
@@ -33,6 +34,8 @@ type BookmarkCardProps = {
     onPressStatus: (id: string) => void;
     onOpenSource: (id: string) => Promise<void>;
 };
+
+const THUMBNAIL_FADE_MS = 200;
 
 const SOURCE_LABELS = {
     youtube: 'YouTube',
@@ -125,7 +128,11 @@ export default function BookmarkCard({
             : null;
 
     const showThumbnail =
-        !!bookmark.thumbnailUrl && !imageFailed;
+        isDisplayableImageUri(bookmark.thumbnailUrl) && !imageFailed;
+
+    // The icon doubles as the loading placeholder, so hide it once the image covers it.
+    const [loadedThumbnailUrl, setLoadedThumbnailUrl] = useState<string | null>(null);
+    const showPlaceholderIcon = !showThumbnail || loadedThumbnailUrl !== bookmark.thumbnailUrl;
 
     // Same rules as BookmarkDetailScreen: open in the matching app when possible
     // (and report content_opened), show an error instead of failing silently.
@@ -154,22 +161,27 @@ export default function BookmarkCard({
                 style={styles.mainContent}
                 onPress={handleOpenLink}
             >
-                {showThumbnail ? (
-                    <Image
-                        source={{ uri: bookmark.thumbnailUrl! }}
-                        style={styles.thumbnail}
-                        resizeMode="cover"
-                        onError={() => setFailedThumbnailUrl(bookmark.thumbnailUrl)}
-                    />
-                ) : (
-                    <View style={styles.thumbnailPlaceholder}>
+                <View style={styles.thumbnail}>
+                    {showPlaceholderIcon && (
                         <Feather
                             name={bookmark.file?.kind === 'DOCUMENT' ? 'file-text' : 'image'}
                             size={24}
                             color={colors.textSecondary}
                         />
-                    </View>
-                )}
+                    )}
+
+                    {showThumbnail && (
+                        <Image
+                            source={{ uri: bookmark.thumbnailUrl! }}
+                            style={StyleSheet.absoluteFill}
+                            contentFit="cover"
+                            cachePolicy="memory-disk"
+                            transition={THUMBNAIL_FADE_MS}
+                            onLoad={() => setLoadedThumbnailUrl(bookmark.thumbnailUrl)}
+                            onError={() => setFailedThumbnailUrl(bookmark.thumbnailUrl)}
+                        />
+                    )}
+                </View>
 
                 <View style={styles.information}>
                     <Text
@@ -274,12 +286,7 @@ const styles = StyleSheet.create({
         width: 76,
         height: 76,
         borderRadius: radius.sm,
-    },
-
-    thumbnailPlaceholder: {
-        width: 76,
-        height: 76,
-        borderRadius: radius.sm,
+        overflow: 'hidden',
         backgroundColor: colors.background,
         alignItems: 'center',
         justifyContent: 'center',
