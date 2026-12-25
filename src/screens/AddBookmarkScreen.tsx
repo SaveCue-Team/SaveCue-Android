@@ -33,6 +33,8 @@ import ErrorState from '../components/states/ErrorState';
 import { assertBookmarkFileAccessible, pickBookmarkFile } from '../services/bookmarkContent';
 import { libraryStore } from '../data/libraryStore';
 import { DataError } from '../data/errors';
+import { trackSaveFailure, type SaveEntry } from '../analytics';
+import { InvalidUrlError } from '../domain/errors';
 import { applyBookmarkMetadata, applyFallbackTitle, buildBookmark, changeDraftFile, changeDraftUrl, createBookmarkDraft, isValidBookmarkUrl, type BookmarkDraft } from '../utils/bookmarkDraft';
 import { getUrlFallbackTitle } from '../utils/bookmarkTitle';
 import { normalizeUrl } from '../utils/normalizeUrl';
@@ -53,6 +55,8 @@ type Props = {
     onRetryData?: () => void;
     onClose: () => void;
     onSave: (bookmark: NewBookmarkData) => Promise<void>;
+    /** Where the user started saving, for analytics. */
+    entry?: SaveEntry;
 };
 
 const SOURCES = [
@@ -67,7 +71,7 @@ export default function AddBookmarkScreen(props: Props) {
     return props.visible ? <AddBookmarkForm {...props} /> : null;
 }
 
-function AddBookmarkForm({ initialData = null, availableTags, onAddTag, onClose, onSave, isDataLoading, dataError, onRetryData }: Props) {
+function AddBookmarkForm({ initialData = null, availableTags, onAddTag, onClose, onSave, isDataLoading, dataError, onRetryData, entry = 'manual' }: Props) {
     const insets = useSafeAreaInsets();
     const [initialDraft] = useState(() => createBookmarkDraft(initialData));
     const [draft, setDraft] = useState(initialDraft);
@@ -282,7 +286,11 @@ function AddBookmarkForm({ initialData = null, availableTags, onAddTag, onClose,
         } catch (caught) {
             const message = caught instanceof Error ? caught.message : 'Không thể lưu bookmark.';
             if (saving.current) setSaveError(message);
-            else showError(message);
+            else {
+                // Rejected by the form before onSave(), so the caller never sees it: track it here (MON-BUG-01).
+                if (!draft.file && !isValidBookmarkUrl(draft.url)) trackSaveFailure(new InvalidUrlError(), entry);
+                showError(message);
+            }
             saving.current = false;
         } finally {
             saving.current = false;

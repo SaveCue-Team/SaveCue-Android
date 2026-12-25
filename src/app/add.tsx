@@ -13,6 +13,7 @@ export default function AddRoute() {
         <AddBookmarkScreen
             visible
             initialData={{ url, title: subject }}
+            entry="share"
             availableTags={tags.data}
             isDataLoading={bookmarks.status === 'loading' || tags.status === 'loading'}
             dataError={bookmarks.error?.message || tags.error?.message}
