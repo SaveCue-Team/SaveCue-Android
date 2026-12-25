@@ -1,4 +1,3 @@
-import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import { trackSaveFailure, trackSaveSuccess, trackSearch, trackSearchResultOpened, trackStatusChanged } from '../analytics';
@@ -16,16 +15,14 @@ import {
     StyleSheet,
     Text,
     View,
-    type GestureResponderEvent,
 } from 'react-native';
 
 import { Feather } from '@expo/vector-icons';
 
 import ConfirmDialog from '../components/common/ConfirmDialog';
-import FilterChip from '../components/common/FilterChip';
 import SearchBar from '../components/common/SearchBar';
 import EmptyState from '../components/states/EmptyState';
-import type { AddBookmarkInitialData, BookmarkContentType } from '../types/bookmark';
+import type { AddBookmarkInitialData } from '../types/bookmark';
 
 import AddBookmarkScreen, {
     type NewBookmarkData,
@@ -35,6 +32,8 @@ import BookmarkCard, {
     type BookmarkCardData,
 } from '../components/bookmark/BookmarkCard';
 
+import FilterSheet from '../components/bookmark/FilterSheet';
+import { countActiveFilters, filterBookmarks, NO_FILTERS } from '../utils/bookmarkFilters';
 import BookmarkDetailScreen from './BookmarkDetailScreen';
 import EditBookmarkScreen from './EditBookmarkScreen';
 import NotificationScreen from './NotificationScreen';
@@ -59,61 +58,7 @@ type BookmarkStat = {
 };
 
 
-
-type FilterType = 'SOURCE' | 'STATUS' | 'TAG';
-
 type TabType = 'HOME' | 'NOTIFICATIONS' | 'SETTINGS';
-
-type TouchPosition = {
-    x: number;
-    y: number;
-};
-
-const CONTENT_TYPES = [
-    { label: 'Tất cả', value: 'ALL' },
-    { label: 'Video', value: 'VIDEO' },
-    { label: 'Bài viết', value: 'ARTICLE' },
-    { label: 'Ảnh', value: 'IMAGE' },
-    { label: 'Tệp / PDF', value: 'DOCUMENT' },
-] as const;
-
-const ADVANCED_FILTERS = [
-    { label: 'Nguồn', value: 'SOURCE' },
-    { label: 'Trạng thái', value: 'STATUS' },
-    { label: 'Tag', value: 'TAG' },
-] as const;
-
-const FILTER_OPTIONS_BASE = {
-    SOURCE: [
-        'YouTube',
-        'TikTok',
-        'Facebook',
-        'Web',
-        'Thiết bị',
-    ],
-    STATUS: [
-        'Chưa xem',
-        'Đang xem',
-        'Đã xem',
-    ],
-};
-
-const SOURCE_LABELS = {
-    youtube: 'YouTube',
-    tiktok: 'TikTok',
-    facebook: 'Facebook',
-    web: 'Web',
-    device: 'Thiết bị',
-} as const;
-
-const STATUS_VALUES: Record<
-    string,
-    BookmarkCardData['status']
-> = {
-    'Chưa xem': 'UNREAD',
-    'Đang xem': 'IN_PROGRESS',
-    'Đã xem': 'DONE',
-};
 
 const NAVIGATION_TABS = [
     {
@@ -133,10 +78,8 @@ const NAVIGATION_TABS = [
     },
 ] as const;
 
-const TAP_THRESHOLD = 10;
 /** A search is reported once the query and filters stop changing for this long. */
 const SEARCH_TRACK_DELAY_MS = 1000;
-const MAX_DROPDOWN_HEIGHT = 200;
 
 export default function HomeScreen({ initialData = null }: { initialData?: AddBookmarkInitialData | null } = {}) {
     const [addBookmarkInitialData, setAddBookmarkInitialData] = useState(initialData);
@@ -164,47 +107,16 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
 
     const [sortNewest, setSortNewest] = useState(true);
 
-    const [selectedType, setSelectedType] = useState<
-        'ALL' | BookmarkContentType
-    >('ALL');
+    const [filters, setFilters] = useState(NO_FILTERS);
 
-    const [activeDropdown, setActiveDropdown] =
-        useState<FilterType | null>(null);
-
-    const [isDropdownTouching, setIsDropdownTouching] =
+    const [isFilterSheetVisible, setIsFilterSheetVisible] =
         useState(false);
-
-    const isDropdownTouchingRef = useRef(false);
-
-    const [selectedSource, setSelectedSource] =
-        useState<string[]>([]);
-
-    const [selectedStatus, setSelectedStatus] =
-        useState<string[]>([]);
-
-    const [selectedTags, setSelectedTags] =
-        useState<string[]>([]);
 
     const [activeTab, setActiveTab] =
         useState<TabType>('HOME');
 
     const [isAddBookmarkVisible, setIsAddBookmarkVisible] =
         useState(initialData !== null);
-
-    const touchStartRef =
-        useRef<TouchPosition | null>(null);
-
-    const hasDraggedRef = useRef(false);
-
-    const touchedFilterRowRef = useRef(false);
-
-    const touchedDropdownRef = useRef(false);
-
-    const activeDropdownRef =
-        useRef<FilterType | null>(null);
-
-    const homeScrollRef =
-        useRef<React.ComponentRef<typeof ScrollView>>(null);
 
     const selectedBookmark = bookmarks.find(
         (bookmark) => bookmark.id === selectedBookmarkId
@@ -234,62 +146,13 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
         },
     ];
 
-    const filterOptions = {
-        ...FILTER_OPTIONS_BASE,
-        TAG: tags,
-    };
-
     const unreadNotificationCount = notifications.filter(
         (notification) => !notification.isRead
     ).length;
 
-    const filteredBookmarks = bookmarks
-        .filter((bookmark) => {
-            const query = searchQuery.trim().toLowerCase();
+    const activeFilterCount = countActiveFilters(filters);
 
-            const matchesSearch = [
-                bookmark.title,
-                bookmark.alias,
-                bookmark.url,
-                SOURCE_LABELS[bookmark.source],
-                ...bookmark.tags,
-            ]
-                .filter(Boolean)
-                .some((value) =>
-                    value!.toLowerCase().includes(query)
-                );
-
-            const matchesType =
-                selectedType === 'ALL' ||
-                bookmark.contentType === selectedType;
-
-            const matchesSource =
-                selectedSource.length === 0 ||
-                selectedSource.includes(
-                    SOURCE_LABELS[bookmark.source]
-                );
-
-            const matchesStatus =
-                selectedStatus.length === 0 ||
-                selectedStatus.some(
-                    (status) =>
-                        bookmark.status === STATUS_VALUES[status]
-                );
-
-            const matchesTag =
-                selectedTags.length === 0 ||
-                bookmark.tags.some((tag) =>
-                    selectedTags.includes(tag)
-                );
-
-            return (
-                matchesSearch &&
-                matchesType &&
-                matchesSource &&
-                matchesStatus &&
-                matchesTag
-            );
-        })
+    const filteredBookmarks = filterBookmarks(bookmarks, searchQuery, filters)
         .sort((a, b) =>
             sortNewest
                 ? b.createdAt - a.createdAt
@@ -299,8 +162,7 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
     // Monitoring: one bookmark_search per settled search (no query text is sent).
     const searchStartedAtRef = useRef<number | null>(null);
     const hasSearchQuery = searchQuery.trim().length > 0;
-    const hasSearchFilter = selectedType !== 'ALL' || selectedSource.length > 0
-        || selectedStatus.length > 0 || selectedTags.length > 0;
+    const hasSearchFilter = activeFilterCount > 0;
     const searchResultCount = filteredBookmarks.length;
     useEffect(() => {
         if (!hasSearchQuery && !hasSearchFilter) {
@@ -312,240 +174,19 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
             searchStartedAtRef.current = Date.now();
         }, SEARCH_TRACK_DELAY_MS);
         return () => clearTimeout(timer);
-    }, [searchQuery, hasSearchQuery, hasSearchFilter, searchResultCount, selectedType, selectedSource, selectedStatus, selectedTags]);
-
-    const currentDropdownOptions = activeDropdown
-        ? filterOptions[activeDropdown]
-        : [];
-
-    const dropdownHeight = Math.min(
-        Math.max(
-            currentDropdownOptions.length * 44 + spacing.md,
-            56
-        ),
-        MAX_DROPDOWN_HEIGHT
-    );
-
-    const lockHomeScroll = () => {
-        isDropdownTouchingRef.current = true;
-
-        homeScrollRef.current?.setNativeProps({
-            scrollEnabled: false,
-        });
-
-        setIsDropdownTouching(true);
-    };
-
-    const unlockHomeScroll = () => {
-        isDropdownTouchingRef.current = false;
-
-        homeScrollRef.current?.setNativeProps({
-            scrollEnabled: true,
-        });
-
-        setIsDropdownTouching(false);
-    };
-
-    const closeDropdown = () => {
-        activeDropdownRef.current = null;
-        setActiveDropdown(null);
-        unlockHomeScroll();
-    };
-
-    const handleToggleDropdown = (filter: FilterType) => {
-        Keyboard.dismiss();
-
-        if (activeDropdownRef.current === filter) {
-            closeDropdown();
-            return;
-        }
-
-        activeDropdownRef.current = filter;
-        setActiveDropdown(filter);
-    };
-
-    const handleSelectFilterOption = (
-        filter: FilterType,
-        option: string
-    ) => {
-        if (filter === 'SOURCE') {
-            setSelectedSource((current) =>
-                current.includes(option)
-                    ? current.filter((item) => item !== option)
-                    : [...current, option]
-            );
-        } else if (filter === 'STATUS') {
-            setSelectedStatus((current) =>
-                current.includes(option)
-                    ? current.filter((item) => item !== option)
-                    : [...current, option]
-            );
-        } else {
-            setSelectedTags((current) =>
-                current.includes(option)
-                    ? current.filter((item) => item !== option)
-                    : [...current, option]
-            );
-        }
-
-        Keyboard.dismiss();
-    };
-
-    const isFilterOptionSelected = (
-        filter: FilterType,
-        option: string
-    ) => {
-        if (filter === 'SOURCE') {
-            return selectedSource.includes(option);
-        }
-
-        if (filter === 'STATUS') {
-            return selectedStatus.includes(option);
-        }
-
-        return selectedTags.includes(option);
-    };
-
-    const getFilterLabel = (
-        filter: FilterType,
-        defaultLabel: string
-    ) => {
-        if (filter === 'SOURCE') {
-            return selectedSource.length > 0
-                ? `Source (${selectedSource.length})`
-                : defaultLabel;
-        }
-
-        if (filter === 'STATUS') {
-            return selectedStatus.length > 0
-                ? `Status (${selectedStatus.length})`
-                : defaultLabel;
-        }
-
-        return selectedTags.length > 0
-            ? `Tag (${selectedTags.length})`
-            : defaultLabel;
-    };
-
-    const isFilterHighlighted = (filter: FilterType) => {
-        if (activeDropdown === filter) {
-            return true;
-        }
-
-        if (filter === 'SOURCE') {
-            return selectedSource.length > 0;
-        }
-
-        if (filter === 'STATUS') {
-            return selectedStatus.length > 0;
-        }
-
-        return selectedTags.length > 0;
-    };
-
-    const handleHomeTouchStart = (
-        event: GestureResponderEvent
-    ) => {
-        touchStartRef.current = {
-            x: event.nativeEvent.pageX,
-            y: event.nativeEvent.pageY,
-        };
-
-        hasDraggedRef.current = false;
-        touchedFilterRowRef.current = false;
-        touchedDropdownRef.current = false;
-    };
-
-    const handleFilterRowTouchStart = () => {
-        touchedFilterRowRef.current = true;
-    };
-
-    const handleHomeTouchMove = (
-        event: GestureResponderEvent
-    ) => {
-        const start = touchStartRef.current;
-
-        if (!start) {
-            return;
-        }
-
-        const distance = Math.hypot(
-            event.nativeEvent.pageX - start.x,
-            event.nativeEvent.pageY - start.y
-        );
-
-        if (distance > TAP_THRESHOLD) {
-            hasDraggedRef.current = true;
-        }
-    };
-
-    const handleHomeScrollBeginDrag = () => {
-        hasDraggedRef.current = true;
-    };
-
-    const resetHomeTouch = () => {
-        touchStartRef.current = null;
-        hasDraggedRef.current = false;
-        touchedFilterRowRef.current = false;
-        touchedDropdownRef.current = false;
-    };
-
-    const handleHomeTouchEnd = (
-        event: GestureResponderEvent
-    ) => {
-        const start = touchStartRef.current;
-
-        if (!start) {
-            return;
-        }
-
-        const distance = Math.hypot(
-            event.nativeEvent.pageX - start.x,
-            event.nativeEvent.pageY - start.y
-        );
-
-        const isTap =
-            !hasDraggedRef.current &&
-            distance <= TAP_THRESHOLD;
-
-        const touchedFilterRow =
-            touchedFilterRowRef.current;
-
-        const touchedDropdown =
-            touchedDropdownRef.current;
-
-        resetHomeTouch();
-
-        if (
-            activeDropdownRef.current !== null &&
-            isTap &&
-            !touchedFilterRow &&
-            !touchedDropdown
-        ) {
-            closeDropdown();
-        }
-    };
-
-    const handleDropdownTouchStart = () => {
-        touchedDropdownRef.current = true;
-        lockHomeScroll();
-    };
-
-    const handleDropdownTouchEnd = () => {
-        unlockHomeScroll();
-    };
+    }, [searchQuery, hasSearchQuery, hasSearchFilter, searchResultCount, filters]);
 
     const handleAddTag = (name: string) => library.actions.createTag(name);
 
     const handleRenameTag = async (oldName: string, newName: string) => {
         const name = await library.actions.renameTag(oldName, newName);
-        setSelectedTags(current => current.map(tag => tag === oldName ? name : tag));
+        setFilters(current => ({ ...current, tags: current.tags.map(tag => tag === oldName ? name : tag) }));
         return name;
     };
 
     const handleRemoveTag = async (name: string) => {
         await library.actions.removeTag(name);
-        setSelectedTags(current => current.filter(tag => tag !== name));
+        setFilters(current => ({ ...current, tags: current.tags.filter(tag => tag !== name) }));
     };
 
     const handlePressNotification = async (
@@ -554,22 +195,13 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
         // Marking as read is secondary: never let it block opening the content.
         await library.actions.markRead(notification.id).catch(() => undefined);
 
-        closeDropdown();
-
         if (notification.type === 'UNREAD_COUNT') {
             setSelectedBookmarkId(null);
             setIsEditingBookmark(false);
 
             setActiveTab('HOME');
             setSearchQuery('');
-            setSelectedType('ALL');
-            setSelectedSource([]);
-            setSelectedTags([]);
-
-            setSelectedStatus([
-                'Chưa xem',
-                'Đang xem',
-            ]);
+            setFilters({ ...NO_FILTERS, statuses: ['UNREAD', 'IN_PROGRESS'] });
 
             Keyboard.dismiss();
             return;
@@ -608,7 +240,6 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
             trackSearchResultOpened(searchStartedAtRef.current);
             searchStartedAtRef.current = null;
         }
-        closeDropdown();
         Keyboard.dismiss();
 
         setSelectedBookmarkId(id);
@@ -667,12 +298,7 @@ export default function HomeScreen({ initialData = null }: { initialData?: AddBo
         setIsEditingBookmark(false);
 
         setSearchQuery('');
-        setSelectedType('ALL');
-        setSelectedSource([]);
-        setSelectedStatus([]);
-        setSelectedTags([]);
-
-        closeDropdown();
+        setFilters(NO_FILTERS);
     };
 
     const getNextStatus = (
@@ -800,6 +426,7 @@ useEffect(() => {
 
         setActiveTab('HOME');
         setPendingStatusBookmarkId(null);
+        setIsFilterSheetVisible(false);
         setSelectedBookmarkId(
             pendingReminder.bookmarkId,
         );
@@ -824,11 +451,6 @@ useEffect(() => {
         const backHandler = BackHandler.addEventListener(
             'hardwareBackPress',
             () => {
-                if (activeDropdownRef.current !== null) {
-                    closeDropdown();
-                    return true;
-                }
-
                 if (isEditingBookmark) {
                     setIsEditingBookmark(false);
                     return true;
@@ -881,31 +503,24 @@ useEffect(() => {
                 <View style={styles.homeContainer}>
                     {/* Home ScrollView */}
                     <ScrollView
-                        ref={homeScrollRef}
                         style={styles.container}
                         contentContainerStyle={styles.content}
                         showsVerticalScrollIndicator={false}
                         keyboardShouldPersistTaps="handled"
                         keyboardDismissMode="none"
-                        nestedScrollEnabled={false}
-                        scrollEnabled={!isDropdownTouching}
-                        onTouchStartCapture={handleHomeTouchStart}
-                        onTouchMoveCapture={handleHomeTouchMove}
-                        onTouchEndCapture={handleHomeTouchEnd}
-                        onTouchCancelCapture={resetHomeTouch}
-                        onScrollBeginDrag={handleHomeScrollBeginDrag}
                     >
                         {/* Header */}
                         <View style={styles.header}>
-                            <View style={styles.headerText}>
-                                <Text style={styles.title}>
-                                    Đã lưu
-                                </Text>
+                            <Text style={styles.title}>
+                                Đã lưu
+                            </Text>
 
-                                <Text style={styles.subtitle}>
-                                    Giữ lại hay, xem lại sau.
-                                </Text>
-                            </View>
+                            <Text
+                                style={styles.subtitle}
+                                numberOfLines={1}
+                            >
+                                Giữ lại hay, xem lại sau.
+                            </Text>
                         </View>
 
                         {/* Bookmark Statistics */}
@@ -919,10 +534,12 @@ useEffect(() => {
                                         {stat.count}
                                     </Text>
 
-                                    <Text style={[
-                                        styles.statLabel,
-                                        { color: stat.color },
-                                    ]}
+                                    <Text
+                                        style={[
+                                            styles.statLabel,
+                                            { color: stat.color },
+                                        ]}
+                                        numberOfLines={1}
                                     >
                                         {stat.label}
                                     </Text>
@@ -930,153 +547,53 @@ useEffect(() => {
                             ))}
                         </View>
 
-                        {/* Search */}
-                        <SearchBar
-                            value={searchQuery}
-                            onChangeText={setSearchQuery}
-                            placeholder="Tìm tiêu đề, thẻ hoặc nguồn"
-                        />
-
-                        {/* Content Type Filter */}
-                        <View style={styles.filterContainer}>
-                            {CONTENT_TYPES.map((type) => (
-                                <FilterChip
-                                    key={type.value}
-                                    label={
-                                        type.value === 'ALL'
-                                            ? `Tất cả · ${bookmarks.length}`
-                                            : type.label
-                                    }
-                                    selected={
-                                        selectedType === type.value
-                                    }
-                                    onPress={() => {
-                                        closeDropdown();
-                                        setSelectedType(type.value);
-                                        Keyboard.dismiss();
-                                    }}
+                        {/* Search and filters */}
+                        <View style={styles.searchRow}>
+                            <View style={styles.searchBar}>
+                                <SearchBar
+                                    value={searchQuery}
+                                    onChangeText={setSearchQuery}
+                                    placeholder="Tìm tiêu đề, thẻ hoặc nguồn"
                                 />
-                            ))}
-                        </View>
+                            </View>
 
-                        {/* Advanced Filters */}
-                        <View
-                            style={styles.filterContainer}
-                            onTouchStartCapture={handleFilterRowTouchStart}
-                        >
-                            {ADVANCED_FILTERS.map((filter) => (
-                                <FilterChip
-                                    key={filter.value}
-                                    label={getFilterLabel(
-                                        filter.value,
-                                        filter.label
-                                    )}
-                                    selected={isFilterHighlighted(
-                                        filter.value
-                                    )}
-                                    dropdown
-                                    onPress={() =>
-                                        handleToggleDropdown(
-                                            filter.value
-                                        )
-                                    }
+                            <Pressable
+                                onPress={() => {
+                                    Keyboard.dismiss();
+                                    setIsFilterSheetVisible(true);
+                                }}
+                                accessibilityRole="button"
+                                accessibilityLabel={activeFilterCount > 0
+                                    ? `Bộ lọc, đang chọn ${activeFilterCount}`
+                                    : 'Bộ lọc'}
+                                style={({ pressed }) => [
+                                    styles.filterButton,
+                                    activeFilterCount > 0 && styles.filterButtonActive,
+                                    pressed && styles.pressed,
+                                ]}
+                            >
+                                <Feather
+                                    name="filter"
+                                    size={20}
+                                    color={activeFilterCount > 0
+                                        ? colors.primary
+                                        : colors.textSecondary}
                                 />
-                            ))}
-                        </View>
 
-                        {/* Dropdown Slot */}
-                        <View
-                            style={[
-                                styles.dropdownSlot,
-                                {
-                                    height:
-                                        activeDropdown !== null
-                                            ? dropdownHeight
-                                            : 0,
-                                },
-                            ]}
-                            pointerEvents={
-                                activeDropdown !== null ? 'auto' : 'none'
-                            }
-                        >
-                            {activeDropdown !== null && (
-                                <View
-                                    style={styles.dropdownPanel}
-                                    onTouchStartCapture={handleDropdownTouchStart}
-                                    onTouchEnd={handleDropdownTouchEnd}
-                                    onTouchCancel={handleDropdownTouchEnd}
-                                >
-                                    <ScrollView
-                                        key={activeDropdown}
-                                        style={styles.dropdownScrollView}
-                                        contentContainerStyle={styles.dropdownContent}
-                                        nestedScrollEnabled={false}
-                                        showsVerticalScrollIndicator
-                                        keyboardShouldPersistTaps="always"
-                                        keyboardDismissMode="none"
-                                        overScrollMode="never"
-                                        bounces={false}
-                                    >
-                                        {currentDropdownOptions.length > 0 ? (
-                                            currentDropdownOptions.map((option) => {
-                                                const selected =
-                                                    isFilterOptionSelected(
-                                                        activeDropdown,
-                                                        option
-                                                    );
-
-                                                return (
-                                                    <Pressable
-                                                        key={option}
-                                                        accessibilityRole="button"
-                                                        accessibilityState={{ selected }}
-                                                        onPress={() =>
-                                                            handleSelectFilterOption(
-                                                                activeDropdown,
-                                                                option
-                                                            )
-                                                        }
-                                                        style={({ pressed }) => [
-                                                            styles.dropdownOption,
-                                                            selected &&
-                                                            styles.dropdownOptionSelected,
-                                                            pressed &&
-                                                            styles.dropdownOptionPressed,
-                                                        ]}
-                                                    >
-                                                        <Text style={[
-                                                            styles.dropdownOptionText,
-                                                            selected &&
-                                                            styles.dropdownOptionSelectedText,
-                                                        ]}
-                                                        >
-                                                            {option}
-                                                        </Text>
-
-                                                        {selected && (
-                                                            <Feather
-                                                                name="check"
-                                                                size={16}
-                                                                color={colors.primary}
-                                                            />
-                                                        )}
-                                                    </Pressable>
-                                                );
-                                            })
-                                        ) : (
-                                            <Text style={styles.dropdownEmptyText}>
-                                                Chưa có tag.
-                                            </Text>
-                                        )}
-                                    </ScrollView>
-                                </View>
-                            )}
+                                {activeFilterCount > 0 && (
+                                    <View style={styles.filterBadge}>
+                                        <Text style={styles.filterBadgeText}>
+                                            {activeFilterCount}
+                                        </Text>
+                                    </View>
+                                )}
+                            </Pressable>
                         </View>
 
                         {/* Library Header */}
                         <View style={styles.libraryHeader}>
                             <Text style={styles.libraryTitle}>
-                                Thư viện của bạn
+                                Thư viện của bạn · {bookmarks.length}
                             </Text>
 
                             <Pressable
@@ -1127,7 +644,12 @@ useEffect(() => {
                                     )
                                 )
                             ) : (
-                                <EmptyState variant={bookmarks.length === 0 ? 'library' : 'results'} />
+                                <EmptyState
+                                    variant={bookmarks.length === 0 ? 'library' : 'results'}
+                                    onAction={bookmarks.length > 0 && activeFilterCount > 0
+                                        ? () => setFilters(NO_FILTERS)
+                                        : undefined}
+                                />
                             )}
                         </View>
 
@@ -1147,7 +669,6 @@ useEffect(() => {
                     <Pressable
                         style={styles.addFab}
                         onPress={() => {
-                            closeDropdown();
                             Keyboard.dismiss();
                             setAddBookmarkInitialData(null);
                             setIsAddBookmarkVisible(true);
@@ -1212,7 +733,6 @@ useEffect(() => {
                                 key={tab.value}
                                 onPress={() => {
                                     Keyboard.dismiss();
-                                    closeDropdown();
                                     setActiveTab(tab.value);
                                 }}
                                 style={styles.navItem}
@@ -1279,6 +799,15 @@ useEffect(() => {
                 onCancel={() => setPendingStatusBookmarkId(null)}
             />
 
+            <FilterSheet
+                visible={isFilterSheetVisible}
+                filters={filters}
+                availableTags={tags}
+                resultCount={filteredBookmarks.length}
+                onChange={setFilters}
+                onClose={() => setIsFilterSheetVisible(false)}
+            />
+
             {/* Add Bookmark */}
             <AddBookmarkScreen
                 visible={isAddBookmarkVisible}
@@ -1318,18 +847,13 @@ const styles = StyleSheet.create({
         padding: spacing.lg,
         // Room for the floating Add button (58 + its bottom offset) so it never covers the last card.
         paddingBottom: 58 + spacing.lg * 2,
-        gap: spacing.md,
+        gap: spacing.sm,
     },
 
     header: {
         flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
-
-    headerText: {
-        flex: 1,
-        gap: spacing.xs,
+        alignItems: 'baseline',
+        gap: spacing.sm,
     },
 
     title: {
@@ -1340,6 +864,7 @@ const styles = StyleSheet.create({
     subtitle: {
         ...typography.caption,
         color: colors.textSecondary,
+        flexShrink: 1,
     },
 
     statsContainer: {
@@ -1350,91 +875,78 @@ const styles = StyleSheet.create({
     statCard: {
         flex: 1,
         minWidth: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
         backgroundColor: colors.surface,
         borderWidth: 1,
         borderColor: colors.border,
-        borderRadius: radius.lg,
-        padding: spacing.sm,
+        borderRadius: radius.sm,
+        paddingHorizontal: spacing.xs,
+        paddingVertical: spacing.xs,
         gap: spacing.xs,
     },
 
     statCount: {
-        fontSize: 20,
-        fontWeight: '600',
+        ...typography.body,
+        fontWeight: '700',
         color: colors.textPrimary,
     },
 
     statLabel: {
         ...typography.caption,
         fontWeight: '600',
-    },
-
-    filterContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: spacing.sm,
-    },
-
-    dropdownSlot: {
-        width: '100%',
-        overflow: 'hidden',
-    },
-
-    dropdownPanel: {
-        flex: 1,
-        width: '100%',
-        backgroundColor: colors.surface,
-        borderWidth: 1,
-        borderColor: colors.primary,
-        borderRadius: radius.lg,
-        overflow: 'hidden',
-    },
-
-    dropdownScrollView: {
-        flex: 1,
-    },
-
-    dropdownContent: {
-        padding: spacing.sm,
-        gap: spacing.xs,
-    },
-
-    dropdownOption: {
-        minHeight: 40,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: spacing.md,
-        paddingVertical: spacing.sm,
-        gap: spacing.sm,
-        borderRadius: radius.sm,
-    },
-
-    dropdownOptionSelected: {
-        backgroundColor: colors.primarySelected,
-    },
-
-    dropdownOptionPressed: {
-        opacity: 0.7,
-    },
-
-    dropdownOptionText: {
-        ...typography.body,
-        color: colors.textPrimary,
         flexShrink: 1,
     },
 
-    dropdownOptionSelectedText: {
-        color: colors.primary,
-        fontWeight: '600',
+    searchRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
     },
 
-    dropdownEmptyText: {
-        ...typography.body,
-        color: colors.textSecondary,
-        textAlign: 'center',
-        paddingVertical: spacing.sm,
+    searchBar: {
+        flex: 1,
+        minWidth: 0,
+    },
+
+    filterButton: {
+        width: 44,
+        height: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: radius.sm,
+    },
+
+    filterButtonActive: {
+        backgroundColor: colors.primarySelected,
+        borderColor: colors.primary,
+    },
+
+    filterBadge: {
+        position: 'absolute',
+        top: -6,
+        right: -6,
+        minWidth: 18,
+        height: 18,
+        borderRadius: 9,
+        backgroundColor: colors.primary,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 4,
+    },
+
+    filterBadgeText: {
+        color: colors.surface,
+        fontSize: 10,
+        fontWeight: '700',
+    },
+
+    pressed: {
+        opacity: 0.7,
     },
 
     libraryHeader: {
