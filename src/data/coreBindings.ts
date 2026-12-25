@@ -12,13 +12,20 @@ type ReminderActions = Pick<
     ReminderService,
     'setBookmarkReminder' | 'cancelBookmarkReminder'
 >;
+/** Persists the ids of notifications the user has read, so they stay read after an app restart. */
+export type NotificationReadStore = {
+    load(): Promise<string[]>;
+    save(ids: string[]): Promise<void>;
+};
+
 /**
  * Connects the UI data layer to the Android core store (SQLite).
- * The core has no storage for notification read flags, so those last until the app restarts.
+ * Notification read flags are kept in `readStore` when given; without it they last until the app restarts.
  */
 export function createCoreBindings(
     store: CoreStore,
     reminders?: ReminderActions,
+    readStore?: NotificationReadStore,
 ): ApiBindings {
     const setReminder = async (
         id: string,
@@ -37,6 +44,16 @@ export function createCoreBindings(
         }
     };    
     const readNotifications = new Set<string>();
+    let readLoaded: Promise<void> | null = null;
+    // A storage failure must never break the notification list: fall back to in-memory flags.
+    const loadRead = () => readLoaded ??= readStore
+        ? readStore.load().then(ids => { ids.forEach(id => readNotifications.add(id)); }).catch(() => undefined)
+        : Promise.resolve();
+    /** Keep only ids that still match a notification, so the stored list does not grow forever. */
+    const saveRead = async (currentIds: string[]) => {
+        if (!readStore) return;
+        await readStore.save(currentIds.filter(id => readNotifications.has(id))).catch(() => undefined);
+    };
     let reading: Promise<{ items: CoreBookmark[]; tags: string[] }> | null = null;
 
     /** A newer load() (e.g. metadata arrived) can supersede ours; wait for the newest one. */
@@ -73,7 +90,12 @@ export function createCoreBindings(
 
     const listTags = async () => (await read()).tags;
 
-    const listNotifications = async () => (await read()).items
+    const listNotifications = async () => {
+        await loadRead();
+        return buildNotifications((await read()).items);
+    };
+
+    const buildNotifications = (items: CoreBookmark[]) => items
         .filter(item => item.remindAt !== null && item.remindAt <= Date.now())
         .map(item => {
             const notification = createPersonalNotification(item);
@@ -149,15 +171,18 @@ export function createCoreBindings(
             list: listNotifications,
 
             async markRead(id) {
-                const notification = (await listNotifications()).find(item => item.id === id);
+                const notifications = await listNotifications();
+                const notification = notifications.find(item => item.id === id);
                 if (!notification) throw new DataError('business', 'Không tìm thấy thông báo.');
                 readNotifications.add(id);
+                await saveRead(notifications.map(item => item.id));
                 return { ...notification, isRead: true };
             },
 
             async markAllRead() {
                 const notifications = await listNotifications();
                 notifications.forEach(item => readNotifications.add(item.id));
+                await saveRead(notifications.map(item => item.id));
                 return notifications.map(item => ({ ...item, isRead: true }));
             },
         },

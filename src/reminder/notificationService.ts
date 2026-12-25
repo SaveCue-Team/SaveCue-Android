@@ -141,6 +141,18 @@ export async function cancelNotification(
 }
 
 /**
+ * Remove a reminder that is already shown in the status bar.
+ * cancelNotification() only stops reminders that have not fired yet.
+ */
+export async function dismissDeliveredNotification(
+  bookmarkId: string,
+): Promise<void> {
+  await Notifications.dismissNotificationAsync(
+    getReminderIdentifier(bookmarkId),
+  );
+}
+
+/**
  * Return all scheduled SaveCue bookmark reminders.
  */
 export async function getScheduledNotifications() {

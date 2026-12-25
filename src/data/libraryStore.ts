@@ -116,6 +116,8 @@ export class LibraryStore {
     };
 
     private async write<Result>(action: () => Promise<Result>, commit: (result: Result) => Partial<LibraryState>): Promise<Result> {
+        // A background reload (e.g. metadata arrived) is short: wait for it instead of rejecting the user's action.
+        if (!this.state.pending && this.loading) await this.loading.catch(() => undefined);
         if (this.state.pending || this.loading) throw new DataError('busy', 'Đang xử lý dữ liệu. Vui lòng đợi.');
         this.publish({ pending: true, writeError: null });
         try {
