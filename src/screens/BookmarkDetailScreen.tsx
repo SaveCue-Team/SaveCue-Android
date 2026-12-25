@@ -4,7 +4,6 @@ import { useRef, useState, type ComponentRef } from 'react';
 import {
     View,
     Text,
-    Image,
     ScrollView,
     Pressable,
     StyleSheet,
@@ -13,6 +12,7 @@ import {
 } from 'react-native';
 
 import { Feather } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 
 import type { BookmarkCardData } from '../components/bookmark/BookmarkCard';
 import ErrorState from '../components/states/ErrorState';
@@ -307,7 +307,9 @@ export default function BookmarkDetailScreen({
                                     uri: bookmark.thumbnailUrl,
                                 }}
                                 style={styles.thumbnail}
-                                resizeMode="cover"
+                                contentFit="cover"
+                                cachePolicy="memory-disk"
+                                transition={200}
                                 onError={() => setImageFailed(true)}
                             />
                         ) : (

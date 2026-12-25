@@ -37,6 +37,7 @@ export default function IconButton({
                 styles.base,
                 pressed && !disabled && styles.pressed,
                 disabled && styles.disabled,
+                style,
             ]}
         >
             <Feather

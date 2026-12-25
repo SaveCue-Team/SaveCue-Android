@@ -8,7 +8,6 @@ import {
     Pressable,
     StyleSheet,
     Alert,
-    Image,
     Keyboard,
     Modal,
     BackHandler,
@@ -18,6 +17,7 @@ import ReminderEditor from '../components/bookmark/ReminderEditor';
 import { formatDate, formatTime, parseReminder } from '../utils/reminder';
 
 import { Feather } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 
 import type { BookmarkCardData } from '../components/bookmark/BookmarkCard';
 import ConfirmDialog from '../components/common/ConfirmDialog';
@@ -318,7 +318,9 @@ export default function EditBookmarkScreen({
                             <Image
                                 source={{ uri: bookmark.thumbnailUrl }}
                                 style={styles.thumbnail}
-                                resizeMode="cover"
+                                contentFit="cover"
+                                cachePolicy="memory-disk"
+                                transition={200}
                                 onError={() => setImageFailed(true)}
                             />
                         ) : (

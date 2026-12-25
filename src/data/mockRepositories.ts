@@ -1,4 +1,5 @@
 import type { Bookmark, BookmarkChanges, BookmarkRepository, NotificationRepository, TagRepository } from './contracts';
+import { libraryTagsAfterRemoval, withoutRemovedTag } from '../domain/tags';
 import type { MockSeed } from './mockSeed';
 import { createPersonalNotification } from '../types/notification';
 import { getNewTagError } from '../utils/tags';
@@ -73,8 +74,8 @@ export class MockTagRepository implements TagRepository {
     }
     async remove(name: string) {
         if (!this.database.data.tags.includes(name)) throw new DataError('business', 'Thẻ không còn tồn tại.');
-        this.database.data.tags = this.database.data.tags.filter(tag => tag !== name);
-        this.database.data.bookmarks = this.database.data.bookmarks.map(bookmark => ({ ...bookmark, tags: bookmark.tags.filter(tag => tag !== name) }));
+        this.database.data.tags = libraryTagsAfterRemoval(this.database.data.tags, name, this.database.data.bookmarks.map(bookmark => bookmark.tags));
+        this.database.data.bookmarks = this.database.data.bookmarks.map(bookmark => ({ ...bookmark, tags: withoutRemovedTag(bookmark.tags, name) }));
     }
 }
 

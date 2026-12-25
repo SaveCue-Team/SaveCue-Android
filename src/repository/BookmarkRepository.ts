@@ -13,7 +13,8 @@ export interface BookmarkRepository {
   createTag(name: string): Promise<string>;
   /** Also renames it on every bookmark; merges if `newName` exists. Throws InvalidTagError when empty. */
   renameTag(oldName: string, newName: string): Promise<string>;
-  /** Also removes it from every bookmark (bookmarks stay). Idempotent. */
+  /** Bookmarks that had no other tag get UNKNOWN_TAG (deleting UNKNOWN_TAG itself just clears it). Never deletes
+   *  a bookmark. Idempotent. */
   removeTag(name: string): Promise<void>;
 
   /** Throws InvalidUrlError. Resolves as soon as the row is saved (never waits for the network). */

@@ -112,7 +112,7 @@ describe('tag table', () => {
     await repo.renameTag('new', 'keep'); // merge
     expect((await repo.get(b.id))?.tags).toEqual(['keep']);
     await repo.removeTag('keep');
-    expect((await repo.get(b.id))?.tags).toEqual([]);
-    expect(await repo.allTags()).toEqual([]);
+    expect((await repo.get(b.id))?.tags).toEqual(['unknown']);
+    expect(await repo.allTags()).toEqual(['unknown']);
   });
 });

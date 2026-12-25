@@ -1,3 +1,4 @@
+import { libraryTagsAfterRemoval, withoutRemovedTag } from '../domain/tags';
 import type { AppNotification } from '../types/notification';
 import type { ApiBindings, Bookmark, BookmarkChanges, BookmarkRepository, NotificationRepository, ReminderRepository, TagRepository } from './contracts';
 import { BoundBookmarkRepository, BoundNotificationRepository, BoundTagRepository } from './repositoryBindings';
@@ -188,8 +189,8 @@ export class LibraryStore {
             return this.tags.write(selected => selected.remove(name));
         },
         () => ({
-            tags: { ...this.state.tags, data: this.state.tags.data.filter(tag => tag !== name) },
-            bookmarks: { ...this.state.bookmarks, data: this.state.bookmarks.data.map(bookmark => ({ ...bookmark, tags: bookmark.tags.filter(tag => tag !== name) })) },
+            tags: { ...this.state.tags, data: libraryTagsAfterRemoval(this.state.tags.data, name, this.state.bookmarks.data.map(bookmark => bookmark.tags)) },
+            bookmarks: { ...this.state.bookmarks, data: this.state.bookmarks.data.map(bookmark => ({ ...bookmark, tags: withoutRemovedTag(bookmark.tags, name) })) },
         })
     );
     markRead = (id: string) => this.write(

@@ -1,6 +1,7 @@
 import type { BookmarkRepository } from './BookmarkRepository';
 import { BookmarkNotFoundError, InvalidTagError } from '../domain/errors';
 import { buildSearchText, normalizeTag, normalizeTags, removeDiacritics } from '../domain/normalize';
+import { libraryTagsAfterRemoval, withoutRemovedTag } from '../domain/tags';
 import { detectSource } from '../domain/sourceDetector';
 import type {
   Bookmark, NewBookmarkInput, Status, UpdateBookmarkInput,
@@ -43,7 +44,7 @@ export const SAMPLE_BOOKMARKS: Bookmark[] = [
  */
 export class FakeBookmarkRepository implements BookmarkRepository {
   private items: Bookmark[] = SAMPLE_BOOKMARKS.map((b) => ({ ...b, tags: [...b.tags] }));
-  private readonly tags = new Set(SAMPLE_BOOKMARKS.flatMap((b) => b.tags));
+  private tags = new Set(SAMPLE_BOOKMARKS.flatMap((b) => b.tags));
   private readonly listeners = new Set<() => void>();
   private seq = 0;
 
@@ -91,8 +92,8 @@ export class FakeBookmarkRepository implements BookmarkRepository {
 
   async removeTag(name: string): Promise<void> {
     const tag = normalizeTag(name);
-    this.tags.delete(tag);
-    for (const b of this.items) b.tags = b.tags.filter((t) => t !== tag);
+    this.tags = new Set(libraryTagsAfterRemoval([...this.tags], tag, this.items.map((b) => b.tags)));
+    for (const b of this.items) b.tags = withoutRemovedTag(b.tags, tag);
   }
 
   async add(input: NewBookmarkInput): Promise<Bookmark> {

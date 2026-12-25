@@ -2,6 +2,7 @@ import type { Db, SqlParam } from '../db/types';
 import { BookmarkNotFoundError, InvalidTagError, InvalidUrlError } from '../domain/errors';
 import { buildSearchText, normalizeTag, normalizeTags, removeDiacritics } from '../domain/normalize';
 import { detectSource } from '../domain/sourceDetector';
+import { replacementForRemovedTag } from '../domain/tags';
 import type {
   Bookmark, BookmarkFile, MetadataResult, NewBookmarkInput, Source, Status, UpdateBookmarkInput,
 } from '../domain/types';
@@ -111,7 +112,15 @@ export class SqliteBookmarkRepository implements BookmarkRepository {
   }
 
   async removeTag(name: string): Promise<void> {
-    await this.replaceTag(normalizeTag(name), null);
+    const tag = normalizeTag(name);
+    const replacement = replacementForRemovedTag(tag);
+    await this.deps.db().withTransactionAsync(async (tx) => {
+      for (const id of await unlinkTag(tx, tag)) {
+        const left = (await loadTags(tx, [id])).get(id) ?? [];
+        if (left.length === 0 && replacement) await insertTags(tx, id, [replacement]);
+        await this.recomputeSearchText(tx, id);
+      }
+    });
   }
 
   // ----------------------------------------------------------------- writes
@@ -335,20 +344,14 @@ export class SqliteBookmarkRepository implements BookmarkRepository {
     ]);
   }
 
-  /** newName null = remove the tag. Bookmarks are never deleted. */
-  private async replaceTag(oldName: string, newName: string | null): Promise<void> {
+  /** Rename a tag everywhere; merges when `newName` exists. */
+  private async replaceTag(oldName: string, newName: string): Promise<void> {
     await this.deps.db().withTransactionAsync(async (tx) => {
-      const used = await tx.getAllAsync<{ bookmarkId: string }>(
-        'SELECT bookmarkId FROM bookmark_tag WHERE tag = ?', [oldName],
-      );
-      await tx.runAsync('DELETE FROM bookmark_tag WHERE tag = ?', [oldName]);
-      await tx.runAsync('DELETE FROM tag WHERE name = ?', [oldName]);
-      if (newName) {
-        await tx.runAsync('INSERT OR IGNORE INTO tag (name) VALUES (?)', [newName]);
-      }
-      for (const { bookmarkId } of used) {
-        if (newName) await insertTags(tx, bookmarkId, [newName]);
-        await this.recomputeSearchText(tx, bookmarkId);
+      const used = await unlinkTag(tx, oldName);
+      await tx.runAsync('INSERT OR IGNORE INTO tag (name) VALUES (?)', [newName]);
+      for (const id of used) {
+        await insertTags(tx, id, [newName]);
+        await this.recomputeSearchText(tx, id);
       }
     });
   }
@@ -405,6 +408,14 @@ function requireTag(name: string): string {
 
 function escapeLike(s: string): string {
   return s.replace(/[\\%_]/g, '\\$&');
+}
+
+/** Delete a tag and its links. Returns the ids of the bookmarks that had it. Call inside a tx. */
+async function unlinkTag(tx: Db, tag: string): Promise<string[]> {
+  const used = await tx.getAllAsync<{ bookmarkId: string }>('SELECT bookmarkId FROM bookmark_tag WHERE tag = ?', [tag]);
+  await tx.runAsync('DELETE FROM bookmark_tag WHERE tag = ?', [tag]);
+  await tx.runAsync('DELETE FROM tag WHERE name = ?', [tag]);
+  return used.map((r) => r.bookmarkId);
 }
 
 async function insertTags(tx: Db, id: string, tags: string[]): Promise<void> {

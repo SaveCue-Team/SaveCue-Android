@@ -11,11 +11,13 @@ export default function AddRoute() {
 
     return (
         <AddBookmarkScreen
+            key={JSON.stringify([url, subject])} // a new share must never reuse the previous draft
             visible
             initialData={{ url, title: subject }}
             entry="share"
             availableTags={tags.data}
-            isDataLoading={bookmarks.status === 'loading' || tags.status === 'loading'}
+            // Opening this screen reloads the library; only the very first load (no source yet) blocks the form.
+            isDataLoading={[bookmarks, tags].some((resource) => resource.status === 'loading' && resource.source === null)}
             dataError={bookmarks.error?.message || tags.error?.message}
             onRetryData={() => void actions.load()}
             onAddTag={(name) => actions.createTag(name)}

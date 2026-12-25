@@ -10,6 +10,8 @@ import {
     View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import ConfirmDialog from '../components/common/ConfirmDialog';
+import { UNKNOWN_TAG } from '../domain/tags';
 import { getNewTagError } from '../utils/tags';
 
 import {
@@ -43,6 +45,7 @@ export default function TagManagementScreen({
     const [newTagName, setNewTagName] = useState('');
     const [editingTag, setEditingTag] = useState<string | null>(null);
     const [editedTagName, setEditedTagName] = useState('');
+    const [tagToRemove, setTagToRemove] = useState<string | null>(null);
     const skipBlurSaveRef = useRef(false);
     const savingRef = useRef(false);
 
@@ -127,36 +130,29 @@ export default function TagManagementScreen({
         }
     };
 
-    const handleConfirmRemove = (tagName: string) => {
-        Alert.alert(
-            'Xóa thẻ',
-            `Thẻ "${tagName}" sẽ bị gỡ khỏi các Bookmark đang sử dụng. Bookmark không bị xóa.`,
-            [
-                {
-                    text: 'Hủy',
-                    style: 'cancel',
-                },
-                {
-                    text: 'Xóa thẻ',
-                    style: 'destructive',
-                    onPress: async () => {
-                        if (savingRef.current) return;
-                        savingRef.current = true;
-                        try {
-                            await onRemoveTag(tagName);
-                            if (editingTag === tagName) {
-                                setEditingTag(null);
-                                setEditedTagName('');
-                            }
-                        } catch (caught) {
-                            Alert.alert('Không thể xóa thẻ', caught instanceof Error ? caught.message : 'Vui lòng thử lại.');
-                        } finally {
-                            savingRef.current = false;
-                        }
-                    },
-                },
-            ]
-        );
+    const getRemoveMessage = (tagName: string) => {
+        const count = getBookmarkCount(tagName);
+        if (count === 0) return `Thẻ "${tagName}" chưa được bookmark nào sử dụng.`;
+        const usage = `Thẻ "${tagName}" đang được ${count} bookmark sử dụng.`;
+        const onlyTagCount = tagName === UNKNOWN_TAG ? 0
+            : bookmarks.filter(({ tags: used }) => used.length === 1 && used[0] === tagName).length;
+        const moved = onlyTagCount > 0
+            ? ` ${onlyTagCount} bookmark không có thẻ nào khác sẽ được gắn thẻ "${UNKNOWN_TAG}".` : '';
+        return `${usage} Thẻ sẽ bị gỡ khỏi các bookmark này.${moved} Không bookmark nào bị xóa.`;
+    };
+
+    const handleRemoveTag = async () => {
+        const tagName = tagToRemove;
+        setTagToRemove(null);
+        if (tagName === null || savingRef.current) return;
+        savingRef.current = true;
+        try {
+            await onRemoveTag(tagName);
+        } catch (caught) {
+            Alert.alert('Không thể xóa thẻ', caught instanceof Error ? caught.message : 'Vui lòng thử lại.');
+        } finally {
+            savingRef.current = false;
+        }
     };
 
     return (
@@ -321,7 +317,7 @@ export default function TagManagementScreen({
                                                     return;
                                                 }
 
-                                                handleConfirmRemove(tagName);
+                                                setTagToRemove(tagName);
                                             }}
                                             style={styles.actionButton}
                                             accessibilityRole="button"
@@ -399,9 +395,20 @@ export default function TagManagementScreen({
                     color={colors.textSecondary}
                 />
                 <Text style={styles.helperText}>
-                    Xóa thẻ chỉ gỡ thẻ đó khỏi Bookmark. Không xóa bất kỳ Bookmark nào.
+                    Xóa thẻ sẽ gỡ thẻ đó khỏi Bookmark; Bookmark không còn thẻ nào sẽ được gắn thẻ &quot;{UNKNOWN_TAG}&quot;. Không xóa bất kỳ Bookmark nào.
                 </Text>
             </View>
+
+            <ConfirmDialog
+                visible={tagToRemove !== null}
+                title="Xóa thẻ"
+                message={tagToRemove === null ? '' : getRemoveMessage(tagToRemove)}
+                confirmText="Xóa thẻ"
+                cancelText="Hủy"
+                destructive
+                onConfirm={() => void handleRemoveTag()}
+                onCancel={() => setTagToRemove(null)}
+            />
         </ScrollView>
     );
 }

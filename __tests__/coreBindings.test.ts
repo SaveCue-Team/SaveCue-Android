@@ -64,7 +64,9 @@ test('update, tag rename, tag removal and delete reach SQLite', async () => {
   await library.renameTag('old', 'New');
   expect((await repo.get(id))?.tags).toEqual(['new']);
   await library.removeTag('new');
-  expect((await repo.get(id))?.tags).toEqual([]);
+  expect((await repo.get(id))?.tags).toEqual(['unknown']);
+  expect(library.getSnapshot().bookmarks.data[0].tags).toEqual(['unknown']);
+  expect(library.getSnapshot().tags.data).toEqual(['unknown']);
   await library.removeBookmark(id);
   expect(await repo.list()).toEqual([]);
 });

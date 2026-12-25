@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
     container: {
         flexDirection: 'row',
         alignItems: 'center',
-        minHeight: 48,
+        minHeight: 44,
         paddingHorizontal: spacing.md,
         gap: spacing.sm,
         backgroundColor: colors.surface,
@@ -93,13 +93,13 @@ const styles = StyleSheet.create({
     input: {
         ...typography.body,
         flex: 1,
-        minHeight: 46,
+        minHeight: 42,
         paddingVertical: spacing.sm,
         color: colors.textPrimary,
     },
 
     clearButton: {
-        width: 48,
-        height: 48,
+        width: 40,
+        height: 42,
     },
 });
