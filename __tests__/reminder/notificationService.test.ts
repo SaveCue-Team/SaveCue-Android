@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import {
     buildReminderContent,
     cancelNotification,
+    dismissDeliveredNotification,
     getReminderIdentifier,
     getScheduledNotifications,
     scheduleNotification,
@@ -147,6 +148,16 @@ describe('Notification Service', () => {
 
         expect(
             Notifications.cancelScheduledNotificationAsync,
+        ).toHaveBeenCalledWith(
+            'savecue-reminder-bookmark-1',
+        );
+    });
+
+    test('dismisses the delivered notification of the bookmark', async () => {
+        await dismissDeliveredNotification('bookmark-1');
+
+        expect(
+            Notifications.dismissNotificationAsync,
         ).toHaveBeenCalledWith(
             'savecue-reminder-bookmark-1',
         );

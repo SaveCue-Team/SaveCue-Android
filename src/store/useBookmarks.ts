@@ -1,5 +1,5 @@
 import { initDatabase } from '../db/database';
-import { cancelNotification } from '../reminder/notificationService';
+import { cancelNotification, dismissDeliveredNotification } from '../reminder/notificationService';
 import { bookmarkRepository } from '../repository';
 import { createBookmarksStore } from './bookmarksStore';
 
@@ -15,5 +15,7 @@ export const useBookmarks = createBookmarksStore({
 
   beforeRemove: async (id) => {
     await cancelNotification(id);
+    // A reminder already in the status bar would point to a deleted bookmark; failing to remove it must not block the delete.
+    await dismissDeliveredNotification(id).catch(() => undefined);
   },
 });

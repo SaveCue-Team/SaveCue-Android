@@ -37,6 +37,9 @@ jest.mock('expo-notifications', () => ({
     cancelScheduledNotificationAsync:
         jest.fn(async () => undefined),
 
+    dismissNotificationAsync:
+        jest.fn(async () => undefined),
+
     getAllScheduledNotificationsAsync:
         jest.fn(async () => []),
 
