@@ -17,7 +17,7 @@
 | Công cụ | Ai dùng | Dùng cho |
 |---|---|---|
 | Claude Code (Claude Opus) | QA và đánh giá | CI/build, phát hành APK, sửa lỗi sau user test, test, tài liệu |
-| Claude Code (Claude Opus) | Android core | ______ (xem `AGENTS.md`: hướng dẫn cho AI agent trong phạm vi data layer và luồng lưu) |
+| Claude Code (Claude Opus) | Android core | Data layer, luồng lưu và nhận Chia sẻ, ghép UI vào core, lưu ảnh/PDF, B1–B5 (xem `AGENTS.md`: hướng dẫn cho AI agent trong phạm vi data layer và luồng lưu) |
 | ChatGPT | Nhắc nhở và monitoring | Thiết kế MVP, sinh code TypeScript/Jest, hướng dẫn Firebase, Expo/EAS |
 | ______ | Android UI | ______ |
 
@@ -45,13 +45,15 @@
 
 | Phần việc | PR | Mức | AI làm gì | Người làm gì |
 |---|---|---|---|---|
-| Domain, SQLite, repository, store, share intake, metadata client | (trước khi có PR) | ______ | ______ | ______ |
-| Lưu ảnh và PDF vào bộ nhớ app | ______ | ______ | ______ | ______ |
-| Xóa thẻ đang dùng có xác nhận, thẻ `unknown` (B2) | #16 (`233bcda`) | ______ | ______ | ______ |
-| Bộ lọc dạng bảng chọn, thu gọn màn chính (B1, B3) | #16 (`40273d9`) | ______ | ______ | ______ |
-| Tự lấy metadata khi mở từ Chia sẻ, ảnh dùng `expo-image` (B4, B5) | #16 (`46dc730`) | ______ | ______ | ______ |
+| Domain (phân tích URL, nhận diện nguồn, chuẩn hóa tiếng Việt), schema và migration SQLite, repository | — (`c52f1b0`, `2a46d55`) | L2 | Viết nháp code và test | Xác định phạm vi data layer, chỉnh sửa, chạy test |
+| Nối repository, bản fake, client `/metadata` (kèm mock), store Zustand, nhận Chia sẻ, mở lại nội dung (`openContent`) | — (`aa6121d`, `4cc606e`) | L3 | Rà code so với `docs/decisions.md`, viết phần lớn code và test, ghi P-01…P-18 | Đưa `decisions.md` làm chuẩn, yêu cầu tách phần ngoài quyết định sang `docs/proposals.md`, chọn việc làm tiếp |
+| Ghép UI từ repo SaveCue vào app, nối với SQLite (`src/data/coreBindings.ts`), README cách chạy | — (`227387b`) | L3 | Chép UI, viết lớp nối và test, build | Nêu yêu cầu và giới hạn (không ép ghép nếu không được), chạy thử luồng trên thiết bị |
+| Lưu ảnh và PDF vào bộ nhớ app, thumbnail tùy chọn, bảng `tag`, sửa mất tiêu đề khi Chia sẻ | — (`e2d88e2`) | L3 | Viết migration v2, code, plugin `withShareSubject`; ghi P-19…P-22 | Chọn mục cần làm và thứ tự, kiểm thử luồng trên thiết bị |
+| Xóa thẻ đang dùng có xác nhận, thẻ `unknown` (B2) | #16 (`233bcda`) | L3 | Viết code và đối chiếu SQLite, ghi P-32 | Đưa yêu cầu, sửa lại quy tắc: chỉ gắn `unknown` khi bookmark mất thẻ duy nhất, kiểm thử kết quả trên thiết bị |
+| Bộ lọc dạng bảng chọn, thu gọn màn chính (B1, B3) | #16 (`40273d9`) | L3 | Viết code | Đưa yêu cầu, chạy kiểm thử |
+| Tự lấy metadata khi mở từ Chia sẻ, ảnh dùng `expo-image` (B4, B5) | #16 (`46dc730`) | L3 | Viết code và ghi P-33, sửa lỗi | Đưa yêu cầu, chọn thử bằng dev build, thử trên máy (mạng chậm, mất mạng), tách commit và mở PR |
 
-Ghi chú: ba commit của #16 có dòng `Co-Authored-By: Claude`, nên có dùng AI; người phụ trách điền mức và phần đã tự kiểm.
+Ghi chú: #16 được thử trên máy Android 12 bằng dev build; chưa thử Chia sẻ khi app đã đóng hẳn với bản này. Các commit trước #16 không có dòng `Co-Authored-By` dù có dùng AI.
 
 ### Android UI (maianh183)
 
