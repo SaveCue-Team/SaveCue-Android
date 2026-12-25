@@ -141,6 +141,11 @@ export function createCoreBindings(
                 if (status !== undefined && status !== current.status) await store.getState().updateStatus(id, status);
                 if (reminderChanged) {
                     await setReminder(id, remindAt);
+                } else if (reminders && current.remindAt !== null && current.remindAt > Date.now()
+                    && (alias !== undefined || tags !== undefined)) {
+                    // The scheduled notification copies the alias and tags (I-05): reschedule it so it shows the new ones
+                    // (backlog N1). The edit itself is already saved, so a failure here must not fail it.
+                    await reminders.setBookmarkReminder(id, current.remindAt).catch(() => undefined);
                 }
                 return toUiBookmark(await find(id));
             },
