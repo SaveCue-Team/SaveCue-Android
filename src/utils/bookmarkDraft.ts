@@ -1,7 +1,7 @@
 import type { AddBookmarkInitialData, BookmarkFile, BookmarkSource, BookmarkStatus, BookmarkMetadata, NewBookmarkData } from '../types/bookmark';
 import { normalizeUrl } from './normalizeUrl';
 import { detectBookmarkSource } from './bookmarkSource';
-import { getUrlFallbackTitle } from './bookmarkTitle';
+import { isPlaceholderTitle } from './bookmarkTitle';
 
 export { detectBookmarkSource } from './bookmarkSource';
 
@@ -76,12 +76,6 @@ export function changeDraftForUrl(draft: BookmarkDraft, url: string, change: (dr
     return change({ ...draft, url });
 }
 
-export function applyFallbackTitle(draft: BookmarkDraft): BookmarkDraft {
-    if (draft.file || draft.title.trim()) return draft;
-    const title = getUrlFallbackTitle(draft.url);
-    return title ? { ...draft, title } : draft;
-}
-
 export function getBookmarkDraftError(draft: BookmarkDraft): string | null {
     if (draft.file && draft.url.trim()) return 'Chỉ lưu một liên kết hoặc một file cho mỗi bookmark.';
     if (!draft.file && !isValidBookmarkUrl(draft.url)) return 'Vui lòng nhập liên kết hợp lệ hoặc chọn file.';
@@ -95,24 +89,20 @@ export function getBookmarkDraftError(draft: BookmarkDraft): string | null {
 }
 
 /**
- * A link may be saved without a title: the repository looks it up in the background (T-09).
- * A title that is only the URL placeholder is never stored, pending or not (backlog A9):
- * the repository keeps any title it is given and would never replace the guess.
+ * A link may be saved without a title: the repository looks it up in the background (T-09) and the
+ * list shows a placeholder name meanwhile. A placeholder is never stored as the title (backlog A9):
+ * the repository keeps any title it is given and would never replace it with the fetched one.
  */
-export function buildBookmark(draft: BookmarkDraft, { metadataPending = false } = {}): NewBookmarkData {
-    if (!metadataPending) draft = applyFallbackTitle(draft);
+export function buildBookmark(draft: BookmarkDraft): NewBookmarkData {
     const error = getBookmarkDraftError(draft);
     if (error) throw new Error(error);
     const source = draft.file ? 'device' : draft.source!;
     const title = draft.title.trim();
-    // A title that is only the URL's last segment is a placeholder, not a real title: store none,
-    // so the metadata fetched after saving can fill in the page title (backlog A9). The UI still shows the placeholder.
-    const isPlaceholderTitle = !draft.file && title === getUrlFallbackTitle(draft.url);
     return {
         id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
         url: draft.file ? '' : normalizeUrl(draft.url),
         file: draft.file ?? undefined,
-        title: isPlaceholderTitle ? null : title || null,
+        title: !draft.file && isPlaceholderTitle(title) ? null : title || null,
         alias: draft.alias.trim() || null,
         thumbnailUrl: draft.thumbnailUrl.trim()
             ? (draft.thumbnailKind === 'local' ? draft.thumbnailUrl : normalizeUrl(draft.thumbnailUrl))
