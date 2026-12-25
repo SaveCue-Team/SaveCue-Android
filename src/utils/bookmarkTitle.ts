@@ -10,6 +10,10 @@ const SOURCE_LABELS: Record<string, string> = {
 };
 
 const MAX_ID_LENGTH = 32;
+/** Query parameters that carry the content id (YouTube/Facebook `v`, Facebook post and photo ids). */
+const ID_PARAMS = ['v', 'story_fbid', 'fbid'];
+/** Path segments that name a page type, not the content (e.g. Facebook `permalink.php?story_fbid=…`). */
+const GENERIC_SEGMENTS = /^(?:permalink|story|photo|photos|video|videos|watch|posts|index|default|view)$/i;
 
 function safeDecode(value: string): string {
     try {
@@ -19,13 +23,13 @@ function safeDecode(value: string): string {
     }
 }
 
-/** The most identifying part of a link: YouTube `v`, else the last path segment, else the host. */
+/** The most identifying part of a link: an id parameter, else the last meaningful path segment, else the host. */
 function getUrlId(url: string): string | null {
     try {
         const parsed = new URL(url);
-        const videoId = parsed.searchParams.get('v');
-        const segment = parsed.pathname.split('/').filter(Boolean).at(-1);
-        const raw = videoId || (segment ? segment.replace(/\.(?:html?|php|aspx?)$/i, '') : '');
+        const paramId = ID_PARAMS.map(name => parsed.searchParams.get(name)).find(Boolean);
+        const segment = parsed.pathname.split('/').filter(Boolean).at(-1)?.replace(/\.(?:html?|php|aspx?)$/i, '');
+        const raw = paramId || (segment && !GENERIC_SEGMENTS.test(segment) ? segment : '');
         const id = safeDecode(raw).normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, '').trim();
         if (id) return id.length > MAX_ID_LENGTH ? `${id.slice(0, MAX_ID_LENGTH)}…` : id;
     } catch {
