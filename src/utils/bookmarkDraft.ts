@@ -84,11 +84,15 @@ export function buildBookmark(draft: BookmarkDraft): NewBookmarkData {
     const error = getBookmarkDraftError(draft);
     if (error) throw new Error(error);
     const source = draft.file ? 'device' : draft.source!;
+    const title = draft.title.trim();
+    // A title that is only the URL's last segment is a placeholder, not a real title: store none,
+    // so the metadata fetched after saving can fill in the page title (backlog A9). The UI still shows the placeholder.
+    const isPlaceholderTitle = !draft.file && title === getUrlFallbackTitle(draft.url);
     return {
         id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
         url: draft.file ? '' : normalizeUrl(draft.url),
         file: draft.file ?? undefined,
-        title: draft.title.trim(),
+        title: isPlaceholderTitle ? null : title,
         alias: draft.alias.trim() || null,
         thumbnailUrl: draft.thumbnailUrl.trim()
             ? (draft.thumbnailKind === 'local' ? draft.thumbnailUrl : normalizeUrl(draft.thumbnailUrl))
