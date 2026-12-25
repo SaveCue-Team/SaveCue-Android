@@ -26,19 +26,13 @@ const SOURCE_LABELS: Record<Source, string> = {
   device: 'Tệp trên máy',
 };
 
-function hostOf(url: string): string | null {
-  // RN's URL is incomplete (see src/domain/urlParser.ts); a host is all we need here.
-  const match = /^[a-z][a-z0-9+.-]*:\/\/(?:www\.)?([^/?#:]+)/i.exec(url.trim());
-  return match ? match[1] : null;
-}
-
 function truncate(text: string, max: number): string {
   const chars = Array.from(text);
   return chars.length <= max ? text : `${chars.slice(0, max - 1).join('').trimEnd()}…`;
 }
 
 /**
- * Notification text for one bookmark: its alias (or title, file name, host) as the title,
+ * Notification text for one bookmark: its alias (or title, file name, "Bookmark <source>") as the title,
  * then "Đến giờ xem lại · <source> · #tag". Built when the reminder is scheduled, so a later
  * rename shows up only after the reminder is set again.
  */
@@ -49,7 +43,8 @@ export function buildReminderContent(
     bookmark.alias?.trim() ||
     bookmark.title?.trim() ||
     bookmark.file?.name.trim() ||
-    hostOf(bookmark.url) ||
+    // Same wording as the list's placeholder "Bookmark Facebook 3", without the number, which can change later (N2).
+    (bookmark.url.trim() ? `Bookmark ${SOURCE_LABELS[bookmark.source]}` : '') ||
     'Nội dung đã lưu';
 
   const details = [
