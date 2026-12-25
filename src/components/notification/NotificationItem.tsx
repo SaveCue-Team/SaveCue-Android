@@ -125,11 +125,8 @@ export default function NotificationItem({
                     {notification.message}
                 </Text>
 
+                {/* The type label ("Nhắc riêng") looked like a button but did nothing: hidden (backlog N4). */}
                 <View style={styles.footer}>
-                    <Text style={styles.typeText}>
-                        {meta.label}
-                    </Text>
-
                     <Text style={styles.timeText}>
                         {formatDate(notification.createdAt)}
                     </Text>
@@ -222,12 +219,6 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: spacing.xs,
-    },
-
-    typeText: {
-        ...typography.caption,
-        color: colors.primary,
-        fontWeight: '600',
     },
 
     timeText: {

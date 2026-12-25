@@ -57,14 +57,6 @@ export default function SettingsScreen({
 }: SettingsScreenProps) {
     const [showTagManagement, setShowTagManagement] = useState(false);
 
-    const showNotAvailable = (featureName: string) => {
-        Alert.alert(
-            featureName,
-            'Chức năng này sẽ được triển khai ở công đoạn tiếp theo.',
-            [{ text: 'Đã hiểu' }]
-        );
-    };
-
     const openAndroidAppSettings = async () => {
         try {
             if (Platform.OS === 'android') {
@@ -149,34 +141,7 @@ export default function SettingsScreen({
                 />
             </View>
 
-            <View style={styles.card}>
-                <SettingsRow
-                    icon="info"
-                    title="Về ứng dụng"
-                    description="SaveCue · Phiên bản thử nghiệm"
-                    onPress={() => showNotAvailable('Về ứng dụng')}
-                />
-                <View style={styles.rowDivider} />
-                <Pressable
-                    onPress={() =>
-                        showNotAvailable('Chính sách quyền riêng tư & điều khoản')
-                    }
-                    style={({ pressed }) => [
-                        styles.policyRow,
-                        pressed && styles.pressed,
-                    ]}
-                    accessibilityRole="button"
-                >
-                    <Text style={styles.policyText}>
-                        Chính sách quyền riêng tư & điều khoản
-                    </Text>
-                    <Feather
-                        name="chevron-right"
-                        size={18}
-                        color={colors.textSecondary}
-                    />
-                </Pressable>
-            </View>
+            {/* "Về ứng dụng" and the privacy policy only said "coming later": hidden until they exist (backlog N3). */}
         </ScrollView>
     );
 }
@@ -324,20 +289,6 @@ const styles = StyleSheet.create({
         ...typography.caption,
         color: colors.textSecondary,
         marginLeft: spacing.xs,
-    },
-    rowDivider: {
-        height: StyleSheet.hairlineWidth,
-        backgroundColor: colors.border,
-    },
-    policyRow: {
-        minHeight: 48,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
-    policyText: {
-        ...typography.caption,
-        color: colors.textSecondary,
     },
     pressed: {
         opacity: 0.65,
