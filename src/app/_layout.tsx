@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { trackShareResult } from '@/analytics';
+import NotificationOnboarding from '@/components/notification/NotificationOnboarding';
 import { reportError } from '@/analytics/crashReporter';
 import { libraryStore } from '@/data/libraryStore';
 import { useShareHandler } from '@/share/shareHandler';
@@ -57,6 +58,7 @@ export default function RootLayout() {
         <>
             <StatusBar style="dark" />
             <Stack screenOptions={{ headerShown: false }} />
+            <NotificationOnboarding />
         </>
     );
 }
