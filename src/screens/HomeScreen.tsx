@@ -1352,6 +1352,9 @@ const styles = StyleSheet.create({
         ...typography.caption,
         color: colors.textSecondary,
         textAlign: 'center',
+        height: 60,
+        lineHeight: 60,
+        textAlignVertical: 'center',
     },
 
     bottomNavigation: {
